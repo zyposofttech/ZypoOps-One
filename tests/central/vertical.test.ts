@@ -84,7 +84,16 @@ test('durable scoped management through the enrolled Go Agent and both product p
       await evidence.health(auth(s.device),health);
       await assert.rejects(evidence.health(auth(s.device),health));
       await assert.rejects(async()=>evidence.health(auth(s.device),health.replace('"queue_depth"', '"patient_name":"synthetic","queue_depth"')));
+      assert.equal((await evidence.status(auth(s.maker),s.agent,s.product)).health,'UNKNOWN');
+      for(const component_name of ['product','local-helper','site-agent']) {
+        await evidence.health(auth(s.device),f.signed(f.unsigned('MC-07',s,{agent_id:s.agent,captured_at:now,last_verified_at:now,component_name}),s.keys.telemetry));
+      }
       assert.equal((await evidence.status(auth(s.maker),s.agent,s.product)).health,'HEALTHY');
+      if(i===1) {
+        const sibling=f.installs[0];
+        assert.equal((await evidence.status(auth(sibling.maker),sibling.agent,sibling.product)).health,'HEALTHY');
+        await assert.rejects(evidence.status(auth(f.installs[2].maker),s.agent,s.product));
+      }
       if(i===0) await t.test('configuration staging binds a dual-signed technical grant and preserves the application gate',async()=>{
         const settings={pollSeconds:60,profile:'LAN',secretRef:'synthetic-ref:gateway'};
         const digest=hash(canon(settings)),id=await cat.request(auth(s.maker),digest,'APPLY_SITE_CONFIG');
@@ -114,6 +123,9 @@ test('durable scoped management through the enrolled Go Agent and both product p
       else await assert.rejects(jobs.next(auth(other.device)));
       if(i===1) await t.test('unresolved site work blocks a separately authorised competing product before grant consumption',async()=>{
         const other=f.installs[0],otherDigest=hash(manifests.get(other.product)!);
+        const original=await app.get(SyntheticContext).database.run(auth(s.maker),tx=>tx.management_job.findUniqueOrThrow({where:{id:plan.id}}));
+        const misplaced=f.unsigned('AUX-01',other,{job_id:plan.id,execution_id:original.execution_id,sequence_number:1,progress_state:'RECEIVED',stage_code:'VERIFY_ARTIFACT',event_at:new Date().toISOString()});
+        await assert.rejects(jobs.progress(auth(other.device),f.signed(misplaced,other.keys.progress)));
         const competing=await app.get(ReadinessService).plan(auth(other.maker),other.install,otherDigest,randomBytes(32).toString('hex'),[other.category],input);
         const g=await cat.request(auth(other.maker),otherDigest);
         await cat.approve(auth(other.checker),f.grant(other,g,otherDigest));

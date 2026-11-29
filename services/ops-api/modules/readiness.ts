@@ -1,3 +1,4 @@
+import {currentGrant,requireLifecycle} from './authority.ts';
 import {randomUUID} from 'node:crypto';
 import {verifyMessage} from '../../../packages/signing-ts/index.ts';
 import {SyntheticContext, audit, canon, exact, hash, requireThat, scope, uuid, type Identity} from './context.ts';
@@ -31,13 +32,13 @@ export class ReadinessService {
     requireThat(Number.isSafeInteger(expected)&&expected>=0 && Number.isInteger(settings.pollSeconds)&&settings.pollSeconds>=15&&settings.pollSeconds<=3600 && ['LAN','INTERMITTENT'].includes(settings.profile) && /^synthetic-ref:[a-z][a-z0-9-]{0,40}$/.test(settings.secretRef),'CONFIG_SCHEMA');
     return this.ctx.database.run(p,async tx=>{
       const raw=canon(settings),digest=hash(raw);
-      const g=await tx.approval_grant.findFirstOrThrow({where:{id:approvalId,target_sha256:digest,operation:'APPLY_SITE_CONFIG',revoked_at:null,valid_from:{lte:new Date()},valid_until:{gt:new Date()}}});
-      requireThat(g.signed_wire,'CONFIG_APPROVAL');
-      const proof=verifyMessage(g.signed_wire,{contract:'MC-09',scope:scope(p)},this.ctx.config.trust);
-      requireThat(proof.contract_id==='MC-09' && proof.body.target_digest_sha256===digest,'CONFIG_APPROVAL');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${p.siteId},5))`;
+      await requireLifecycle(tx,p);
+      const grant=await currentGrant(this.ctx,tx,p,approvalId,digest,'APPLY_SITE_CONFIG','site-config',false);
       const prior=await tx.site_configuration_revision.findFirst({orderBy:{revision_no:'desc'}});
       requireThat((prior?.revision_no??0n)===BigInt(expected),'REVISION_CONFLICT');
       const prev=prior?.settings_wire?JSON.parse(prior.settings_wire):{};
+      requireThat(grant.validUntil>Date.now(),'AUTHORITY_EXPIRED');
       const row=await tx.site_configuration_revision.create({data:{...scope(p),id:randomUUID(),revision_no:expected+1,config_sha256:digest,settings_wire:raw,approval_id:approvalId}});
       await audit(tx,p,'CONFIG_STAGED',row.id,approvalId);
       return {revision:expected+1,digest,changed:Object.keys(settings).filter(k=>prev[k]!==settings[k as keyof typeof settings]),status:'STAGED',apply:'JOINT_LOCAL01_APPROVAL_REQUIRED'};

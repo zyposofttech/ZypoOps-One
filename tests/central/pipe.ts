@@ -6,6 +6,7 @@ import {timingSafeEqual} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {SyntheticContext, canon} from '../../services/ops-api/modules/context.ts';
 import {randomUUID} from 'node:crypto';
+import {RegistryService} from '../../services/ops-api/modules/registry.ts';
 import {JobService} from '../../services/ops-api/modules/jobs.ts';
 import type {createSyntheticApplication} from '../../services/ops-api/modules/application.ts';
 import type {fixture} from './fixture.ts';
@@ -34,6 +35,7 @@ export async function runProduct(f:F,site:F['installs'][number],plan:string,arti
     const k=f.trust.get(kid)!;
     return {Kid:kid,Purpose:k.purpose,Alg:k.alg,Tenant:k.tenant_id??'',Site:k.site_id??'',Public:k.publicKey.export({type:'spki',format:'der'}).toString('base64')};
   })});
+  const lifecycle=(status:'ACTIVE'|'SUSPENDED_FOR_ONBOARDING')=>current().get(RegistryService).updateCustomer(current().get(SyntheticContext).authenticate(site.provisioner.token),status,{contract:'test',tier:'test',contact:'contact-ref',approver:'approver-ref',constraint:'local'});
   let receipts=0,progress=0,done=false,first='';
   try{
     for await(const line of createInterface({input:proc.stdout})){
@@ -61,6 +63,12 @@ export async function runProduct(f:F,site:F['installs'][number],plan:string,arti
         await reopen();send({status:'ok'});
       }else if(req.Op==='receipt'){
         const wire=canon(req.Wire);
+        if(receipts===0 && site===f.installs.at(-1)) {
+          await lifecycle('SUSPENDED_FOR_ONBOARDING');
+          assert.equal(await jobs.next(p),null);
+          const operator=current().get(SyntheticContext).authenticate(site.maker.token);
+          assert.equal((await jobs.deliveryStatus(operator,plan)).delivery,'RECONCILIATION_REQUIRED');
+        }
         if(receipts===0 && site===f.installs[0]) {
           const caller=current().get(SyntheticContext).authenticate(site.maker.token);
           const data={token:site.device.token,identity:site.device.identity,kid:site.keys.receipt,publicPem:String(f.trust.get(site.keys.receipt)!.publicKey.export({type:'spki',format:'pem'})),wire};
@@ -73,7 +81,7 @@ export async function runProduct(f:F,site:F['installs'][number],plan:string,arti
         if(receipts===1){first=wire;
           if(site===f.installs.at(-1)) f.trust.get(f.global.job)!.revoked=true;
           await reopen();send({status:'lost'});}
-        else{assert.equal(wire,first);send({status:'ok'});}
+        else{assert.equal(wire,first);if(site===f.installs.at(-1))await lifecycle('ACTIVE');send({status:'ok'});}
       }else{throw Error('UNSUPPORTED_PIPE_OPERATION');}
     }
     proc.stdin.end();const [code]=await completion;

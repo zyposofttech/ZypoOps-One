@@ -110,3 +110,7 @@ CLINICAL_PRODUCTION_READY: NO_GO
 READY_FOR_SPRINT_3_INDEPENDENT_AUDIT: YES_TEST_ONLY
 READY_FOR_SPRINT_4: NO_PENDING_INDEPENDENT_ACCEPTANCE
 ```
+
+## Status update · 28 November 2026
+
+Sprint 3 was committed as `f7ac78a78cd1edfa7962d4718fa9bc18d91bf6a8`. Hosted run 46115579702 passed on that commit, including the PostgreSQL central integration step. The independent audit scored it 8.7/10 and issued GO_WITH_CONDITIONS_TEST_ONLY with two P1 conditions. The uncommitted Sprint 3R candidate has separate local evidence. Sprint 4 entry requires a green hosted run on the published remediation SHA and focused independent acceptance. [Hosted baseline](https://github.com/zyposofttech/ZypoOps-One/actions/runs/46115579702) · [Sprint 3R implementation and results](O1-Sprint-3R.md)

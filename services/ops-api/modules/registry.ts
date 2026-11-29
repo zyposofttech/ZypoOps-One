@@ -34,6 +34,9 @@ export class RegistryService {
     this.ctx.authorise(p,['provisioner']);
     requireThat(['ACTIVE','SUSPENDED_FOR_ONBOARDING','EXITED'].includes(status),'LIFECYCLE');
     return this.ctx.provision.run(p,async tx=>{
+      await tx.$queryRaw`SELECT id FROM zop.tenant WHERE id=${p.tenantId}::uuid FOR UPDATE`;
+      const previous=await tx.tenant.findUniqueOrThrow({where:{id:p.tenantId}});
+      requireThat(previous.status===status || (['ACTIVE','SUSPENDED_FOR_ONBOARDING'].includes(previous.status)), 'LIFECYCLE_APPROVAL_REQUIRED');
       const customer=await tx.tenant.update({where:{id:p.tenantId},data:{status,...this.customerFields(details)}});
       await audit(tx,p,'CUSTOMER_UPDATED',p.tenantId,randomUUID());
       return customer;
@@ -49,6 +52,7 @@ export class RegistryService {
       let epoch=1;
       if(input.replaces) {
         const prior=await tx.installation.findUniqueOrThrow({where:{id:input.replaces}});
+        requireThat(prior.product_key===input.product && prior.id!==input.id && prior.status==='REGISTERED','INVALID_PREDECESSOR');
         epoch=prior.installation_epoch+1;
       }
       const row=await tx.installation.create({data:{...scope(p),id:input.id,product_key:input.product,host_binding_sha256:input.hostDigest,replaces_id:input.replaces,installation_epoch:epoch,status:'REGISTERED'}});

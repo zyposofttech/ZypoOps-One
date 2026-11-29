@@ -1,0 +1,8 @@
+packages/local-store/sqlite.go
+packages/management-contracts/contract.go
+packages/management-contracts/types_generated.go
+packages/signing-go/signing.go
+services/site-agent/agent_test.go
+tests/cryptography/bridge/main.go
+tests/cryptography/crypto_test.go
+tests/fixtures/fixture.go

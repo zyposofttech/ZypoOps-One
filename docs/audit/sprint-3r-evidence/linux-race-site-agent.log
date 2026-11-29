@@ -1,0 +1,30 @@
+=== RUN   TestSequenceClockAndConsent
+--- PASS: TestSequenceClockAndConsent (0.53s)
+=== RUN   TestDisconnectedReceiptRecovery
+--- PASS: TestDisconnectedReceiptRecovery (0.18s)
+=== RUN   TestFaultRecovery100
+--- PASS: TestFaultRecovery100 (9.63s)
+=== RUN   TestProcessDeath
+--- PASS: TestProcessDeath (0.33s)
+=== RUN   TestDistinctJobCannotReuseIdempotencyKey
+--- PASS: TestDistinctJobCannotReuseIdempotencyKey (0.20s)
+=== RUN   TestExternalKillRecovery
+=== RUN   TestExternalKillRecovery/before_commit
+=== RUN   TestExternalKillRecovery/after_commit
+--- PASS: TestExternalKillRecovery (0.87s)
+    --- PASS: TestExternalKillRecovery/before_commit (0.38s)
+    --- PASS: TestExternalKillRecovery/after_commit (0.44s)
+=== RUN   TestRebootAndAuthenticatedClockRecovery
+=== RUN   TestRebootAndAuthenticatedClockRecovery/ordinary_reboot
+2026/11/28 15:56:27 http: TLS handshake error from 127.0.0.1:52050: remote error: tls: bad certificate
+=== RUN   TestRebootAndAuthenticatedClockRecovery/wall-clock_rollback
+2026/11/28 15:56:28 http: TLS handshake error from 127.0.0.1:39648: remote error: tls: bad certificate
+=== RUN   TestRebootAndAuthenticatedClockRecovery/monotonic_regression
+2026/11/28 15:56:28 http: TLS handshake error from 127.0.0.1:58506: remote error: tls: bad certificate
+--- PASS: TestRebootAndAuthenticatedClockRecovery (1.19s)
+    --- PASS: TestRebootAndAuthenticatedClockRecovery/ordinary_reboot (0.40s)
+    --- PASS: TestRebootAndAuthenticatedClockRecovery/wall-clock_rollback (0.45s)
+    --- PASS: TestRebootAndAuthenticatedClockRecovery/monotonic_regression (0.34s)
+=== RUN   TestRejectedJobPreservesClockWatermark
+--- PASS: TestRejectedJobPreservesClockWatermark (0.17s)
+PASS

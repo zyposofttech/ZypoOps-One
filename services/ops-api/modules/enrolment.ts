@@ -1,3 +1,4 @@
+import {requireLifecycle} from './authority.ts';
 import {createHmac, createPublicKey, randomBytes, randomUUID, timingSafeEqual} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {decode} from '../../../packages/management-contracts/index.ts';
@@ -25,7 +26,7 @@ export class EnrolmentService {
     requireThat(Number.isInteger(ttlSeconds)&&ttlSeconds>=1&&ttlSeconds<=600,'CLAIM_TTL');
     const id=randomUUID(), nonce=randomBytes(24).toString('base64url'), secret=this.secret(id,nonce);
     return this.ctx.database.run(p,async tx=>{
-      await tx.installation.findUniqueOrThrow({where:{id:installation}});
+      await requireLifecycle(tx,p,installation);
       const issued=new Date(), expiry=new Date(+issued+ttlSeconds*1000);
       await tx.enrolment_claim.create({data:{...scope(p),id,installation_id:installation,installer_id:installer,claim_nonce:nonce,token_hash:hash(secret),issued_at:issued,expires_at:expiry}});
       await audit(tx,p,'CLAIM_CREATED',id,installation);
@@ -45,6 +46,7 @@ export class EnrolmentService {
     const mac=createHmac('sha256',secret).update(canon({claim_id:b.claim_id,installation_id:b.installation_id,claim_nonce:b.claim_nonce,csr_sha256:b.csr_sha256,site_id:p.siteId})).digest('base64url');
     requireThat(Buffer.byteLength(mac)===Buffer.byteLength(b.token_proof) && timingSafeEqual(Buffer.from(mac),Buffer.from(b.token_proof)),'TOKEN_PROOF');
     return this.ctx.database.run(p,async tx=>{
+      await requireLifecycle(tx,p,b.installation_id);
       const install=await tx.installation.findUniqueOrThrow({where:{id:b.installation_id}});
       requireThat(install.host_binding_sha256===b.host_evidence_sha256,'HOST_BINDING');
       const now=new Date();

@@ -66,3 +66,20 @@ The plan assessment records CPU architecture, RAM, disk headroom, OS, trusted-cl
 | OPERATION_REJECTED | A bounded response for a database or other internal rejection. Once the site exists, the authenticated rejected operation can be correlated through its scoped audit history. |
 
 The central transport sends a maximum of one bundle per poll. Redelivery has a 250 ms minimum interval and a 20-attempt cap. The Agent's signed terminal result controls the outcome. A future console needs an approved operator identity, ingress, authorisation and redaction design before exposing these operations.
+
+## Status update · 28 November 2026
+
+Sprint 3 was committed as `f7ac78a78cd1edfa7962d4718fa9bc18d91bf6a8`. Hosted run 46115579702 passed on that commit, including the PostgreSQL central integration step. The independent audit scored it 8.7/10 and issued GO_WITH_CONDITIONS_TEST_ONLY with two P1 conditions. The uncommitted Sprint 3R candidate has separate local evidence. Sprint 4 entry requires a green hosted run on the published remediation SHA and focused independent acceptance. [Hosted baseline](https://github.com/zyposofttech/ZypoOps-One/actions/runs/46115579702) · [Sprint 3R implementation and results](O1-Sprint-3R.md)
+
+### Sprint 3R service semantics
+
+| Service | Current behaviour |
+|---|---|
+| Registry and enrolment | ACTIVE and SUSPENDED_FOR_ONBOARDING may transition between each other or exit. EXITED preserves history and returns LIFECYCLE_APPROVAL_REQUIRED on reactivation. Bootstrap issuance and consumption both require active customer and site, a REGISTERED installation and no direct successor. |
+| Configuration | Stage requires a currently valid dual-signed APPLY_SITE_CONFIG grant for the exact settings digest and sole resource site-config. The database consumes the grant atomically with the new revision. The return value retains JOINT_LOCAL01_APPROVAL_REQUIRED. |
+| Job admission and dispatch | Current authority includes the original signed operation, product and independent consent, latest effective MC-08 product assignment, current identity, artifact and original bound backup. The first successful delivery transaction commits a job attempt before returning the immutable wire. An undelivered denial records REJECTED, a bounded reason and no receipt. For previously delivered work, observed authority loss preserves the site hold and returns RECONCILIATION_REQUIRED. Historical receipts retain their original signature and execution identity. |
+| AUX-01 | Requires a committed delivery and a nonterminal original execution. The test-only allowance for clock skew is one second before first dispatch or after central observation. Event time must precede or equal send time. There is no maximum transit delay. Only the exact latest event can be redelivered idempotently. |
+| Health | Read components by name. Each includes required, capturedAt, lastVerifiedAt, freshness, current, lastKnown and bounded diagnostics. Both connected SINGLE_SITE_LAN product profiles require Agent, Helper and product. Gateway evidence is optional. Aggregate precedence is UNTRUSTED, DOWN, DEGRADED, STALE, UNKNOWN, HEALTHY. Unmodelled profiles report UNKNOWN with a valid identity. Connectivity remains UNVERIFIED. |
+| Technical onboarding | Read historical.approvals and historical.verifiedOutcome separately from current eligibility and evidence. Blockers expose check and reason. An original consumed grant remains historical evidence. Clinical and production decisions remain NO_GO. |
+
+Fleet Health consumers should switch from the previous single latest sample to the components array. Onboarding consumers should use the explicit historical and current objects. Fleet lists, pagination across installations, filtering and presentation endpoints require a separately accepted Sprint 4 scope.

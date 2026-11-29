@@ -1,0 +1,160 @@
+{
+  "audited_commit": "f7ac78a78cd1edfa7962d4718fa9bc18d91bf6a8",
+  "candidate_source_sha256": "4b2eea66bd17722ee6ce15b6a9a5e3b0e93cb95249bf29b42b49623f253e819e",
+  "audit_archive": "docs/audit/O1-Sprint-3-Independent-Audit.md",
+  "audit_archive_sha256": "d02c1987bb0510e3a5d30bfeb7acd806e7cb6946f83bfa2bc562541c360e81db",
+  "findings": [
+    {
+      "id": "AUD-S3-P1-01",
+      "severity": "P1",
+      "wave": "R1",
+      "root_cause": "Claim issuance, consumption and queued retrieval lacked a common current authority check.",
+      "source": [
+        "services/ops-api/modules/authority.ts",
+        "services/ops-api/modules/enrolment.ts",
+        "services/ops-api/modules/jobs.ts"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts",
+        "tests/central/pipe.ts"
+      ],
+      "change": "Lifecycle, entitlement, identity, artifact, backup and enrolled consent are checked under transaction locks. Previously delivered work keeps its execution identity and hold.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P1-02",
+      "severity": "P1",
+      "wave": "R9",
+      "root_cause": "The original independent audit lacked hosted and locally reproduced runtime evidence.",
+      "source": [
+        ".github/workflows/foundation.yml",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "verification": [
+        "docs/audit/sprint-3r-evidence/index.json"
+      ],
+      "change": "Hosted baseline confirmed. Local candidate evidence assembled. Exact-SHA hosted candidate evidence awaits separately authorised publication.",
+      "disposition": "EVIDENCE_PROVIDED_AWAITING_INDEPENDENT_ACCEPTANCE"
+    },
+    {
+      "id": "AUD-S3-P2-01",
+      "severity": "P2",
+      "wave": "R2",
+      "root_cause": "The deployment grant trigger omitted revocation and the configuration trigger accepted a null approval.",
+      "source": [
+        "packages/database/migrations/004_central_hardening/migration.sql"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "change": "Both consumption triggers lock the grant and check real consumption time. An insert without approval fails. Historical null approvals survive upgrade.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P2-02",
+      "severity": "P2",
+      "wave": "R3",
+      "root_cause": "Configuration staging omitted current site consent, exact purpose, resource and registry checks.",
+      "source": [
+        "services/ops-api/modules/authority.ts",
+        "services/ops-api/modules/readiness.ts",
+        "services/ops-api/modules/catalogue.ts"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts"
+      ],
+      "change": "Staging uses the shared grant verifier under the site lock and consumes atomically with an expected revision.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P2-03",
+      "severity": "P2",
+      "wave": "R4",
+      "root_cause": "The latest sample across components masked outages and current identity trust.",
+      "source": [
+        "services/ops-api/modules/evidence.ts"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts",
+        "tests/central/vertical.test.ts"
+      ],
+      "change": "Each required component preserves its latest scoped sample, diagnostics and freshness. Current identity and signer trust gate aggregation.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P2-04",
+      "severity": "P2",
+      "wave": "R5",
+      "root_cause": "Progress could precede durable dispatch and lacked temporal binding.",
+      "source": [
+        "services/ops-api/modules/jobs.ts"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts",
+        "tests/central/pipe.ts"
+      ],
+      "change": "Authenticated progress requires an original dispatch, valid state/stage, original execution, ordered time and contiguous sequence.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P2-05",
+      "severity": "P2",
+      "wave": "R6",
+      "root_cause": "Customer exit could be reversed and the predecessor relationship could branch.",
+      "source": [
+        "packages/database/migrations/004_central_hardening/migration.sql",
+        "services/ops-api/modules/registry.ts",
+        "services/ops-api/modules/authority.ts"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts",
+        "tests/central/registry.test.ts"
+      ],
+      "change": "Exit is terminal for the synthetic workflow. A scoped unique index and insert trigger protect replacement identity, product and epoch.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P2-06",
+      "severity": "P2",
+      "wave": "R7",
+      "root_cause": "Historical signed-wire presence and completion were projected as current technical readiness.",
+      "source": [
+        "services/ops-api/modules/onboarding.ts",
+        "services/ops-api/modules/evidence.ts"
+      ],
+      "verification": [
+        "tests/central-hardening/authority.test.ts"
+      ],
+      "change": "Current authority, prerequisite assessment, backup, health and site holds are evaluated separately from historical approvals and the terminal outcome.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    },
+    {
+      "id": "AUD-S3-P3-01",
+      "severity": "P3",
+      "wave": "R8",
+      "root_cause": "Historical milestone documents predated the Sprint 3 commit, hosted result and independent audit.",
+      "source": [
+        "README.md",
+        "docs/implementation/O1-Sprint-3.md",
+        "docs/implementation/O1-Sprint-3-Checkpoint.md",
+        "docs/implementation/O1-Sprint-3-API-Service-Catalogue.md",
+        "docs/audit/O1-Sprint-3-Runtime-Evidence.md"
+      ],
+      "verification": [
+        "docs/audit/sprint-3r-evidence/hosted-baseline.log"
+      ],
+      "change": "Dated addenda preserve the earlier record and identify the present candidate and acceptance gates.",
+      "disposition": "REMEDIATED_AWAITING_INDEPENDENT_VERIFICATION"
+    }
+  ],
+  "baseline_witnesses": {
+    "independent_audit": "source review",
+    "archived_read_model": "baseline-health-red.log, expected assertion failure, in-memory sample reader",
+    "live_baseline_authorization_bypass": "NOT_EXECUTED"
+  },
+  "hosted_candidate": "UNRUN_UNCOMMITTED",
+  "evidence_index": "docs/audit/sprint-3r-evidence/index.json",
+  "independent_acceptance": "PENDING",
+  "governance_blockers": 6
+}

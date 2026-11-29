@@ -65,7 +65,7 @@ export class CatalogueService {
     return this.ctx.database.run(p,async tx=>{
       const request=await tx.signing_attestation.findFirstOrThrow({where:{id:b.grant_id,purpose:b.operation}});
       requireThat(request.key_id===b.maker_id && b.operator_id===b.maker_id && request.target_sha256===b.target_digest_sha256,'APPROVAL_BINDING');
-      const signer=await tx.site_authoriser_key.findFirstOrThrow({where:{id:b.site_authoriser_id,key_id:b.site_authoriser_attestation.kid,revoked_at:null,valid_until:{gt:new Date()}}});
+      const signer=await tx.site_authoriser_key.findFirstOrThrow({where:{id:b.site_authoriser_id,key_id:b.site_authoriser_attestation.kid,revoked_at:null,OR:[{valid_from:null},{valid_from:{lte:new Date()}}],valid_until:{gt:new Date()}}});
       const key=this.ctx.config.trust.get(signer.key_id);
       requireThat(key && key.alg===signer.algorithm && hash(key.publicKey.export({type:'spki',format:'der'}))===signer.public_key_sha256,'CONSENT_BINDING');
       const resource=b.operation==='DEPLOY_RELEASE'?(await tx.deployment_artifact.findUniqueOrThrow({where:{artifact_sha256:request.target_sha256}})).product_key:'site-config';

@@ -1,0 +1,19 @@
+Audited read model with in-memory scoped sample rows: HEALTHY
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: aggregate must retain current product outage
+
+'HEALTHY' !== 'DOWN'
+
+    at file:///D:/ZypoOps-One/[eval1]:13:8 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'HEALTHY',
+  expected: 'DOWN',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.14.0

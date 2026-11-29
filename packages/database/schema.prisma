@@ -473,6 +473,7 @@ model site_authoriser_key {
   key_id            String    @db.VarChar(120)
   algorithm         String    @db.VarChar(16)
   public_key_sha256 String    @db.Char(64)
+  valid_from        DateTime? @default(now()) @db.Timestamptz(6)
   valid_until       DateTime  @db.Timestamptz(6)
   revoked_at        DateTime? @db.Timestamptz(6)
   site              site      @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
