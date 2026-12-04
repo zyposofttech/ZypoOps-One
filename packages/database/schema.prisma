@@ -26,6 +26,7 @@ model action_lock {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model approval_grant {
+  proposal_confirmation proposal_confirmation[]
   id                                 String                        @id @db.Uuid
   tenant_id                          String                        @db.Uuid
   site_id                            String                        @db.Uuid
@@ -485,11 +486,13 @@ model site_authoriser_key {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model site_configuration_revision {
+  proposal_confirmation proposal_confirmation[]
   id             String          @id @db.Uuid
   tenant_id      String          @db.Uuid
   site_id        String          @db.Uuid
   config_sha256  String          @db.Char(64)
   revision_no    BigInt
+  confirmation_commitment String? @db.Char(64)
   settings_wire  String?
   approval_id    String?         @db.Uuid
   approval_grant approval_grant? @relation(fields: [tenant_id, site_id, approval_id], references: [tenant_id, site_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -603,4 +606,19 @@ model deployment_plan {
 
   @@unique([tenant_id, site_id, id])
   @@unique([tenant_id, site_id, backup_digest])
+}
+
+model proposal_confirmation {
+  revision_id   String   @id @db.Uuid
+  tenant_id     String   @db.Uuid
+  site_id       String   @db.Uuid
+  approval_id   String   @unique @db.Uuid
+  config_sha256 String   @db.Char(64)
+  proof_sha256  String   @db.Char(64)
+  signer_id     String   @db.Uuid
+  signer_kid    String   @db.VarChar(120)
+  observed_at   DateTime @db.Timestamptz(6)
+  deadline      DateTime @db.Timestamptz(6)
+  proposal site_configuration_revision @relation(fields: [tenant_id, site_id, revision_id], references: [tenant_id, site_id, id], onDelete: NoAction, onUpdate: NoAction)
+  approval approval_grant @relation(fields: [tenant_id, site_id, approval_id], references: [tenant_id, site_id, id], onDelete: NoAction, onUpdate: NoAction)
 }

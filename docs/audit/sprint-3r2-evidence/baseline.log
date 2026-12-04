@@ -1,0 +1,9 @@
+4 December 2026 baseline verification
+HEAD and origin/main 5a45f1c4df14a036fb53d6c665a06905d54bb132
+Working tree clean before documentation
+Runtime fingerprint f2855c0efe6a3ee8bcf60478a15728062d1f1f3e83d5c2f081864e67124eba69
+Sprint 3R.1 registered log SHA-256 matches 51/51
+Historical registers 42/42 + 30/30 + 33/33; audit archives 4/4
+Git diff against published baseline for migrations empty
+GitHub Actions run 47276653061 completed success, headSha 5a45f1c4df14a036fb53d6c665a06905d54bb132
+Repository search found no approval record for ADR-O1-3R1-001.

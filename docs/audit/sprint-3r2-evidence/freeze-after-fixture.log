@@ -1,0 +1,2 @@
+Final source 84e76adec68b3a60210242e1e9ab28404737f9c803cbbeddc5d09d74d514229b
+Only change since freeze.log: use actual scoped runtime transaction in deferred-consent fixture.

@@ -1,8 +1,8 @@
 import {fork} from 'node:child_process';
 import assert from 'node:assert/strict';
-import type {ReceiptCut,DispatchCut} from './receipt-process.ts';
+import type {ReceiptCut,DispatchCut,StageCut} from './receipt-process.ts';
 
-export async function killAtCentralBoundary(input:ReceiptCut|DispatchCut) {
+export async function killAtCentralBoundary(input:ReceiptCut|DispatchCut|StageCut) {
   const child=fork(new URL('./receipt-process.ts',import.meta.url),[],{stdio:['ignore','ignore','ignore','ipc'],execArgv:[]});
   const exit=new Promise<void>(resolve=>child.once('exit',()=>resolve()));
   try {

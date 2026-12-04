@@ -25,6 +25,13 @@ test('migration identity differs from nonowner runtime with FORCE RLS',async()=>
  assert.deepEqual(role,{rolsuper:false,rolbypassrls:false,rolcreaterole:false});
  const tables=await admin.$queryRaw<{relname:string;ok:boolean;owner:string}[]>`SELECT relname,relrowsecurity AND relforcerowsecurity AS ok,pg_get_userbyid(relowner) AS owner FROM pg_class WHERE relnamespace='zop'::regnamespace AND relkind='r' AND relname NOT IN ('deployment_artifact','trusted_signing_key','_prisma_migrations')`;
  assert.ok(tables.length>=30 && tables.every(t=>t.ok && t.owner==='zop_migrate'));
+ const [confirmation]=await raw.$queryRaw<{restricted:boolean}[]>`
+   SELECT prosecdef AND proconfig=ARRAY['search_path=pg_catalog'] AND pg_get_userbyid(proowner)='zop_migrate'
+     AND NOT has_function_privilege(current_user,p.oid,'EXECUTE')
+     AND has_function_privilege('zop_synthetic_provision',p.oid,'EXECUTE')
+     AND NOT has_table_privilege('zop_synthetic_provision','zop.proposal_confirmation','INSERT,UPDATE,DELETE')
+     AS restricted FROM pg_proc p WHERE pronamespace='zop'::regnamespace AND proname='confirm_proposal'`;
+ assert.equal(confirmation.restricted,true);
  const functions=await raw.$queryRaw<{name:string;definer:boolean;fixed:boolean;runtime:boolean;provision:boolean;owner:string}[]>`
    SELECT proname::text AS name,prosecdef AS definer,proconfig=ARRAY['search_path=pg_catalog'] AS fixed,
      has_function_privilege(current_user,p.oid,'EXECUTE') AS runtime,

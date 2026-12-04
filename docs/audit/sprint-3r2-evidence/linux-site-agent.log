@@ -1,0 +1,30 @@
+=== RUN   TestSequenceClockAndConsent
+--- PASS: TestSequenceClockAndConsent (0.66s)
+=== RUN   TestDisconnectedReceiptRecovery
+--- PASS: TestDisconnectedReceiptRecovery (0.56s)
+=== RUN   TestFaultRecovery100
+--- PASS: TestFaultRecovery100 (5.53s)
+=== RUN   TestProcessDeath
+--- PASS: TestProcessDeath (0.38s)
+=== RUN   TestDistinctJobCannotReuseIdempotencyKey
+--- PASS: TestDistinctJobCannotReuseIdempotencyKey (0.25s)
+=== RUN   TestExternalKillRecovery
+=== RUN   TestExternalKillRecovery/before_commit
+=== RUN   TestExternalKillRecovery/after_commit
+--- PASS: TestExternalKillRecovery (0.48s)
+    --- PASS: TestExternalKillRecovery/before_commit (0.25s)
+    --- PASS: TestExternalKillRecovery/after_commit (0.23s)
+=== RUN   TestRebootAndAuthenticatedClockRecovery
+=== RUN   TestRebootAndAuthenticatedClockRecovery/ordinary_reboot
+=== RUN   TestRebootAndAuthenticatedClockRecovery/wall-clock_rollback
+=== RUN   TestRebootAndAuthenticatedClockRecovery/monotonic_regression
+--- PASS: TestRebootAndAuthenticatedClockRecovery (1.12s)
+    --- PASS: TestRebootAndAuthenticatedClockRecovery/ordinary_reboot (0.42s)
+    --- PASS: TestRebootAndAuthenticatedClockRecovery/wall-clock_rollback (0.33s)
+    --- PASS: TestRebootAndAuthenticatedClockRecovery/monotonic_regression (0.37s)
+=== RUN   TestRejectedJobPreservesClockWatermark
+--- PASS: TestRejectedJobPreservesClockWatermark (0.17s)
+PASS
+2026/12/04 06:04:15 http: TLS handshake error from 127.0.0.1:49918: remote error: tls: bad certificate
+2026/12/04 06:04:15 http: TLS handshake error from 127.0.0.1:42562: remote error: tls: bad certificate
+2026/12/04 06:04:16 http: TLS handshake error from 127.0.0.1:52296: remote error: tls: bad certificate

@@ -49,7 +49,12 @@ try{
  const survivors=sql('test_admin',passwords[0],"SELECT count(*) FROM zop.installation WHERE replaces_id IS NOT NULL",'branched');
  assert.match(survivors.toString(),/^\s*2\s*$/m);
  console.log('PASS branched legacy lineage blocked upgrade and preserved both successors');
+ for(const name of ['004_central_hardening','005_configuration_consent'])
+   cpSync(path.join('packages/database/migrations',name),path.join(archived,'migrations',name),{recursive:true});
+ prisma(['migrate','deploy'],upgrade,path.join(archived,'schema.prisma'));
  prisma(['migrate','deploy'],upgrade);prisma(['migrate','deploy'],upgrade);
+ assert.match(sql('test_admin',passwords[0],'SELECT count(*) FROM zop.proposal_confirmation','legacy').toString(),/^\s*0\s*$/m);
+ console.log('PASS 005 to 006 upgrade left historical revisions unconfirmed');
  const historical=sql('test_admin',passwords[0],"SELECT count(*) FROM zop.site_configuration_revision WHERE approval_id IS NULL AND revision_no=1; SELECT count(*) FROM zop.installation WHERE replaces_id IS NOT NULL;",'legacy').toString();
  assert.equal((historical.match(/^\s*1\s*$/gm)||[]).length,2);
  console.log('PASS 003 to 004 upgrade preserved the historical null approval and predecessor link');
@@ -65,6 +70,14 @@ try{
  execFileSync(process.execPath,['--test','tests/central/*.test.ts'],{env:{...process.env,NODE_ENV:'test',SYNTHETIC_CSR:csrVerifier,SYNTHETIC_WORKER:worker,DATABASE_URL:dbUrl('zop_runtime',passwords[2]),PROVISION_URL:dbUrl('zop_synthetic_provision',passwords[3])},stdio:'inherit'});
 
  execFileSync(process.execPath,['--test','tests/central-hardening/*.test.ts'],{env:{...process.env,NODE_ENV:'test',SYNTHETIC_CSR:csrVerifier,TEST_ADMIN_URL:dbUrl('test_admin',passwords[0]),DATABASE_URL:dbUrl('zop_runtime',passwords[2]),PROVISION_URL:dbUrl('zop_synthetic_provision',passwords[3])},stdio:'inherit'});
+
+ const snapshot=`SELECT r.id,c.revision_id IS NOT NULL AS confirmed FROM zop.site_configuration_revision r
+   LEFT JOIN zop.proposal_confirmation c ON c.revision_id=r.id ORDER BY r.id`;
+ const beforeRestart=sql('test_admin',passwords[0],snapshot).toString();
+ assert.match(beforeRestart,/\| f/);assert.match(beforeRestart,/\| t/);
+ execFileSync(bin('pg_ctl'),['-D',data,'-m','fast','-l',path.join(dir,'server.log'),'-w','restart'],{stdio:'inherit'});
+ assert.equal(sql('test_admin',passwords[0],snapshot).toString(),beforeRestart);
+ console.log('PASS PostgreSQL restart retained every confirmed and quarantined proposal');
 
 } catch(error) {
  if(started)console.error(readFileSync(path.join(dir,'server.log'),'utf8').split(/\r?\n/).filter(line=>line.includes('ERROR:')).slice(-5).join('\n'));

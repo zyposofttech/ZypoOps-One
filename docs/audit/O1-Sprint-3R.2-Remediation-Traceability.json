@@ -1,0 +1,150 @@
+{
+  "O1_SPRINT_3R2_STATUS": "LOCALLY_IMPLEMENTED_VERIFIED_TEST_ONLY",
+  "AUDITED_BASELINE_COMMIT": "5a45f1c4df14a036fb53d6c665a06905d54bb132",
+  "CANDIDATE_SOURCE_FINGERPRINT": "84e76adec68b3a60210242e1e9ab28404737f9c803cbbeddc5d09d74d514229b",
+  "ADR_O1_3R1_001_STATUS": "APPROVED_FOR_TEST_ONLY_ENGINEERING",
+  "ARCHITECTURE_OWNER_APPROVAL": "RECORDED_2026_12_04",
+  "AUD_S3_P2_02": "IMPLEMENTED_PENDING_INDEPENDENT_REVIEW",
+  "CONFIGURATION_PROPOSAL_IMMUTABILITY": "INSERT_ONLY_FOR_APPLICATION_ROLES",
+  "CONFIGURATION_STAGING_AUTHORITY": "DUAL_SIGNED_MC09_EXACT_PROPOSAL_ONLY",
+  "GRANT_CONSUMPTION_ATOMICITY": "PASS",
+  "COMMIT_TIME_UNCERTAINTY_HANDLING": "MISSING_CONFIRMATION_QUARANTINES",
+  "DURABLE_CONFIRMATION_EVIDENCE": "SCOPED_APPEND_ONLY_BOUND_RECORD",
+  "UNCONFIRMED_PROPOSAL_QUARANTINE": "PASS_DATABASE_RESTART",
+  "CRASH_BEFORE_CONFIRMATION_RECOVERY": "PASS_SIGKILL",
+  "CRASH_AFTER_CONFIRMATION_RECOVERY": "PASS_SIGKILL",
+  "LOST_STAGE_ACKNOWLEDGEMENT_RECOVERY": "PASS_QUERY_BY_CONSUMED_GRANT",
+  "CONSUMED_GRANT_REUSE_DENIAL": "PASS",
+  "FRESH_CONSENT_NEW_REVISION": "PASS_SAME_DIGEST_NEW_GRANT",
+  "LATEST_VERSUS_EFFECTIVE_REVISION": "PERSISTED_AND_CONFIRMED_REPORTED_EFFECTIVE_NULL",
+  "UNAUTHORIZED_PROMOTION_DENIAL": "PASS_RUNTIME_ROLE",
+  "MUTABLE_TRUST_REVALIDATION": "PASS_POST_STAGE_DUAL_SIGNATURE_RECHECK",
+  "LOCAL01_ACTIVATION_BOUNDARY": "JOINT_LOCAL01_APPROVAL_REQUIRED",
+  "MIGRATIONS_001_TO_005_PRESERVED": "YES",
+  "ADDITIVE_MIGRATION": "006_PROPOSAL_CONFIRMATION",
+  "LEGACY_DATA_COMPATIBILITY": "PASS_005_TO_006_NO_BACKFILL",
+  "POSTGRESQL_FORCE_RLS": "PASS",
+  "POSTGRESQL_RUNTIME_ROLE_TESTS": "PASS",
+  "SPRINT_2R_ACCEPTANCE_PRESERVED": "YES_LOCAL_REGRESSION",
+  "SEVEN_ORIGINAL_CLOSURES_PRESERVED": "YES_LOCAL_REGRESSION",
+  "FIVE_SPRINT_3R1_REMEDIATIONS_PRESERVED": "YES_LOCAL_REGRESSION",
+  "CENTRAL_EXISTING_TESTS": "13_PASS_EVENTS",
+  "CENTRAL_3R_HARDENING_TESTS": "33/33",
+  "CENTRAL_3R1_HARDENING_TESTS": "37/37",
+  "CENTRAL_3R2_HARDENING_TESTS": "8/8",
+  "REPEATED_CENTRAL_RUNS": "13 recorded; 10 consecutive frozen runs",
+  "CENTRAL_STRESS_REGRESSION": "PASS_64_CONTENDERS",
+  "FOUR_INSTALLATION_INTEGRATION": "PASS_TWO_PRODUCTS",
+  "DUPLICATE_EFFECT_PREVENTION": "ONE_EFFECT_PER_COMPLETED_INSTALLATION",
+  "WINDOWS_GO_TESTS": "PASS",
+  "LINUX_GO_TESTS": "PASS_NATIVE_WSL",
+  "GO_RACE_TESTS": "PASS_WINDOWS_AND_LINUX",
+  "HISTORICAL_EVIDENCE_INTEGRITY": "105/105_LOGS_4/4_ARCHIVES",
+  "SPRINT_3R1_EVIDENCE_INTEGRITY": "51/51",
+  "SPRINT_3R2_EVIDENCE_INTEGRITY": "46/46",
+  "UNRESOLVED_ARCHITECTURE_DECISIONS": "NONE_FOR_APPROVED_SYNTHETIC_STAGING",
+  "NEWLY_DISCOVERED_DEFECTS": "NO_OUTSTANDING_LOCAL_TEST_FAILURE",
+  "INDEPENDENT_FINDING_CLOSURES": 0,
+  "HOSTED_CI_SPRINT_3R1": "SUCCESS_47276653061_EXACT_SHA",
+  "HOSTED_CI_SPRINT_3R2": "NO_PUBLISHED_CANDIDATE",
+  "GOVERNANCE_BLOCKERS": "6_OPEN",
+  "OD01_TO_OD08_APPROVED": "0_OF_8",
+  "O0_PRODUCTION_GATE": "NO_GO",
+  "PRODUCTION_TRUST_INTEGRATION_ALLOWED": "NO",
+  "PRODUCTION_OPERATOR_INGRESS_ALLOWED": "NO",
+  "REAL_PRIVILEGED_EXECUTION_ALLOWED": "NO",
+  "CLINICAL_PRODUCTION_READY": "NO",
+  "READY_FOR_CONSOLIDATED_INDEPENDENT_REAUDIT": "YES_LOCAL_CANDIDATE",
+  "READY_FOR_O1_SPRINT_4_TEST_ONLY": "NO",
+  "traceability": {
+    "finding": "AUD-S3-P2-02",
+    "decision": "docs/adr/ADR-O1-3R1-001-Configuration-Temporal-Authority.md",
+    "owner_record_sha256": "7ce1dd36fda0c7da03ac877de46b50ed3f38834e03c0824e280d8c6d01cc1bbf",
+    "shared_contract": "Existing synthetic staging use; no amendment to MC-09 or LOCAL-01.",
+    "source": [
+      "services/ops-api/modules/readiness.ts:29",
+      "services/ops-api/modules/readiness.ts:67",
+      "packages/database/migrations/006_proposal_confirmation/migration.sql:6",
+      "packages/database/migrations/006_proposal_confirmation/migration.sql:19"
+    ],
+    "tests": [
+      {
+        "cases": [
+          "A",
+          "B",
+          "J"
+        ],
+        "coverage": "Previously accepted expiry and ordered withdrawal; explicit scoped deferred-trigger rollback after tentative consumption.",
+        "file": "tests/central-hardening/authority.test.ts:682"
+      },
+      {
+        "cases": [
+          "C",
+          "K",
+          "O"
+        ],
+        "coverage": "Late acknowledgement; withdrawn mutable consent trust quarantines the latest proposal.",
+        "file": "tests/central-hardening/authority.test.ts:630"
+      },
+      {
+        "cases": [
+          "D",
+          "E",
+          "F",
+          "G",
+          "P",
+          "S",
+          "T"
+        ],
+        "coverage": "SIGKILL after each commit, read-only reconstruction, denied reuse, fresh grant and revision, null effective revision.",
+        "file": "tests/central-hardening/authority.test.ts:614"
+      },
+      {
+        "cases": [
+          "H",
+          "I",
+          "N"
+        ],
+        "coverage": "Competing grants at a shared expected revision, concurrent reuse, persisted binding and cross-scope isolation.",
+        "file": "tests/central-hardening/authority.test.ts:645"
+      },
+      {
+        "cases": [
+          "L",
+          "M"
+        ],
+        "coverage": "Direct insertion with no confirmation; denied direct promotion and content edits.",
+        "file": "tests/central-hardening/authority.test.ts:657"
+      },
+      {
+        "cases": [
+          "F"
+        ],
+        "coverage": "Both possible outcomes of confirmation-channel failure.",
+        "file": "tests/central-hardening/authority.test.ts:667"
+      },
+      {
+        "cases": [
+          "Q",
+          "R"
+        ],
+        "coverage": "Legacy upgrade and restart comparison of every persisted revision and its confirmation flag.",
+        "file": "infrastructure/local-development/tenancy.mjs"
+      }
+    ],
+    "failed_development_iteration": "central-03.log",
+    "passing_stress_iteration": "central-10.log",
+    "final_consecutive_runs": [
+      "central-04.log",
+      "central-05.log",
+      "central-06.log",
+      "central-07.log",
+      "central-08.log",
+      "central-09.log",
+      "central-10.log",
+      "central-11.log",
+      "central-12.log",
+      "central-13.log"
+    ]
+  }
+}

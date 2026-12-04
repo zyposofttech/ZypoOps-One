@@ -4,6 +4,10 @@ import {SyntheticContext, hash, type Identity} from '../../services/ops-api/modu
 import {JobService} from '../../services/ops-api/modules/jobs.ts';
 import type {TrustedKey} from '../../packages/signing-ts/index.ts';
 
+import {ReadinessService} from '../../services/ops-api/modules/readiness.ts';
+export interface StageCut extends Omit<DispatchCut,'cut'> {
+  cut:'after-stage'|'after-confirmation'; approval:string; settings:{pollSeconds:number;profile:string;secretRef:string};
+}
 export interface ReceiptCut {
   cut:'before'|'after'; token:string;identity:Identity;kid:string;publicPem:string;wire:string;
 }
@@ -18,7 +22,7 @@ async function pause(cut:string):Promise<never> {
   // The parent terminates this dedicated process while its Prisma transaction is at the boundary.
   return new Promise(()=>{setInterval(()=>{},1000);});
 }
-async function execute(input:ReceiptCut|DispatchCut) {
+async function execute(input:ReceiptCut|DispatchCut|StageCut) {
   if(process.env.NODE_ENV!=='test' || !process.send) throw Error('TEST_ONLY');
   const {identity}=input;
   const trust=new Map<string,TrustedKey>();
@@ -30,6 +34,13 @@ async function execute(input:ReceiptCut|DispatchCut) {
   const unused={kid:'unused',privateKey:generateKeyPairSync('ed25519').privateKey};
   const app=await createSyntheticApplication({identities:[{tokenHash:hash(input.token),identity}],trust,targets:new Map(),opsIdentity:unused,opsJob:unused,claimKey:randomBytes(32),csrVerifier:'unused',provisionUrl:process.env.PROVISION_URL!});
   const ctx=app.get(SyntheticContext);
+  if('approval' in input){
+    const db=input.cut==='after-stage'?ctx.database:ctx.provision;
+    const run=db.run.bind(db);
+    db.run=async(scope,op)=>{await run(scope,op);return pause(input.cut);};
+    await app.get(ReadinessService).stage(ctx.authenticate(input.token),0,input.settings,input.approval);
+    throw Error('STAGE_BARRIER_MISSED');
+  }
   if('keys' in input){
     const run=ctx.database.run.bind(ctx.database);
     let count=0;
@@ -57,5 +68,5 @@ async function execute(input:ReceiptCut|DispatchCut) {
   await pause('after');
 }
 if(process.send && process.env.NODE_ENV==='test') process.once('message',input=>{
-  execute(input as ReceiptCut|DispatchCut).catch(()=>{process.send?.({error:'RECEIPT_CHILD_FAILED'});process.exitCode=1;process.disconnect();});
+  execute(input as ReceiptCut|DispatchCut|StageCut).catch(()=>{process.send?.({error:'RECEIPT_CHILD_FAILED'});process.exitCode=1;process.disconnect();});
 });

@@ -1,0 +1,43 @@
+
+> zyposoft-operations-platform@ test D:\ZypoOps-One
+> node --test tests/contract/*.test.ts
+
+✔ site signer validates the approval shape before issuing a usable attestation (12.637ms)
+✔ golden MC-01 (2.3725ms)
+✔ golden MC-02 (1.6728ms)
+✔ golden MC-03 (4.7554ms)
+✔ golden MC-04 (2.505ms)
+✔ golden MC-05 (3.0853ms)
+✔ golden MC-06 (2.6247ms)
+✔ golden MC-07 (2.2364ms)
+✔ golden MC-08 (2.1019ms)
+✔ golden MC-09 (1.4699ms)
+✔ golden MC-10 (1.7417ms)
+✔ golden MC-11 (2.145ms)
+✔ golden MC-12 (1.6187ms)
+✔ golden MC-13 (1.5457ms)
+✔ golden MC-14 (1.5637ms)
+✔ golden AUX-01 (1.4269ms)
+✔ CT-O0-17-CROSS_SITE (0.7477ms)
+✔ CT-O0-07-WRONG_PURPOSE (0.4364ms)
+✔ new central signature cannot move site consent (1.7898ms)
+✔ JCS shared corpus and wire budgets (3.6505ms)
+✔ signature, trust and pinned wire version rejection (3.0459ms)
+✔ MC-10 nullable reference, length boundary and LOCAL-01 field rejection (2.9236ms)
+✔ command REQUEST_HEALTH (0.5778ms)
+✔ command APPLY_SITE_CONFIG (0.4116ms)
+✔ command DEPLOY_RELEASE (0.3375ms)
+✔ command VERIFY_DEPLOYMENT (0.3364ms)
+✔ command ROTATE_AGENT_CERT (0.3511ms)
+✔ command APPLY_DEVICE_PROFILE (0.3497ms)
+✔ command COLLECT_DIAGNOSTICS (0.3331ms)
+✔ command PAUSE_ROLLOUT (0.451ms)
+✔ command REVOKE_SUPPORT_SESSION (0.3632ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1129.4982

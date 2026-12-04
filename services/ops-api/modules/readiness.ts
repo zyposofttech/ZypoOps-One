@@ -1,5 +1,5 @@
 import {authorityWindow,currentGrant,requireLifecycle} from './authority.ts';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {verifyMessage} from '../../../packages/signing-ts/index.ts';
 import {SyntheticContext, audit, canon, exact, hash, requireThat, scope, uuid, type Identity} from './context.ts';
 
@@ -30,6 +30,7 @@ export class ReadinessService {
     this.ctx.authorise(p,['operator']);uuid(approvalId);
     exact(settings,['pollSeconds','profile','secretRef']);
     requireThat(Number.isSafeInteger(expected)&&expected>=0 && Number.isInteger(settings.pollSeconds)&&settings.pollSeconds>=15&&settings.pollSeconds<=3600 && ['LAN','INTERMITTENT'].includes(settings.profile) && /^synthetic-ref:[a-z][a-z0-9-]{0,40}$/.test(settings.secretRef),'CONFIG_SCHEMA');
+    const secret=randomBytes(32).toString('hex');
     const staged=await this.ctx.database.run(p,async tx=>{
       const raw=canon(settings),digest=hash(raw);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${p.siteId},5))`;
@@ -39,15 +40,41 @@ export class ReadinessService {
       requireThat((prior?.revision_no??0n)===BigInt(expected),'REVISION_CONFLICT');
       const prev=prior?.settings_wire?JSON.parse(prior.settings_wire):{};
       requireThat(grant.validUntil>Date.now(),'AUTHORITY_EXPIRED');
-      const row=await tx.site_configuration_revision.create({data:{...scope(p),id:randomUUID(),revision_no:expected+1,config_sha256:digest,settings_wire:raw,approval_id:approvalId}});
+      const row=await tx.site_configuration_revision.create({data:{...scope(p),id:randomUUID(),revision_no:expected+1,config_sha256:digest,settings_wire:raw,approval_id:approvalId,confirmation_commitment:hash(secret)}});
       await audit(tx,p,'CONFIG_STAGED',row.id,approvalId);
       const window=await authorityWindow(tx,grant.validUntil);
       requireThat(window.open(),'AUTHORITY_EXPIRED');
-      return {window,revision:expected+1,digest,changed:Object.keys(settings).filter(k=>prev[k]!==settings[k as keyof typeof settings]),apply:'JOINT_LOCAL01_APPROVAL_REQUIRED'};
+      return {window,proposalId:row.id,proof:canon(grant.proof),revision:expected+1,digest,changed:Object.keys(settings).filter(k=>prev[k]!==settings[k as keyof typeof settings]),apply:'JOINT_LOCAL01_APPROVAL_REQUIRED'};
     });
-    const {window,...revision}=staged;
-    // The grant and revision committed atomically. A late confirmation is an
-    // indeterminate stage, never a rejected transaction or a permission to apply.
-    return {...revision,status:window.open()?'STAGED':'STAGED_TIME_UNCONFIRMED'};
+    const {window,proof,...revision}=staged;
+    const uncertain={...revision,status:'STAGED_TIME_UNCONFIRMED'};
+    if(!window.open()) return uncertain;
+    const confirmed=await this.ctx.provision.run(p,async tx=>{
+      // Only the original invocation owns the commitment preimage. Recheck the
+      // dual signature after awaiting a connection and before recording evidence.
+      try { verifyMessage(proof,{contract:'MC-09',scope:scope(p)},this.ctx.config.trust); }
+      catch { return false; }
+      if(!window.open()) return false;
+      const [result]=await tx.$queryRaw<{ok:boolean}[]>`SELECT zop.confirm_proposal(
+        ${revision.proposalId}::uuid,${approvalId}::uuid,${hash(proof)},${secret},${new Date(window.deadline)}::timestamptz) AS ok`;
+      return result.ok;
+    }).catch(()=>null);
+    // The first transaction already committed. A lost acknowledgement of the
+    // second transaction cannot distinguish committed evidence from absence.
+    if(confirmed===null) return {...revision,status:'STAGED_CONFIRMATION_UNKNOWN'};
+    return confirmed?{...revision,status:'STAGED'}:uncertain;
+  }
+  proposalStatus(p:Identity,approvalId:string) {
+    this.ctx.authorise(p,['operator']);uuid(approvalId);
+    return this.ctx.database.run(p,async tx=>{
+      const [row]=await tx.$queryRaw<{revision:bigint|null;confirmed:boolean;latest:bigint|null;latest_confirmed:bigint|null}[]>`
+        SELECT (SELECT revision_no FROM zop.site_configuration_revision WHERE approval_id=${approvalId}::uuid) AS revision,
+          EXISTS(SELECT FROM zop.proposal_confirmation WHERE approval_id=${approvalId}::uuid) AS confirmed,
+          max(r.revision_no) AS latest,max(r.revision_no) FILTER (WHERE c.revision_id IS NOT NULL) AS latest_confirmed
+        FROM zop.site_configuration_revision r LEFT JOIN zop.proposal_confirmation c ON c.revision_id=r.id`;
+      return {status:row.revision===null?'ABSENT':row.confirmed?'STAGED_CONFIRMED':'STAGED_TIME_UNCONFIRMED',
+        revision:row.revision?.toString()??null,latestPersisted:row.latest?.toString()??null,
+        latestConfirmed:row.latest_confirmed?.toString()??null,effectiveRevision:null,apply:'JOINT_LOCAL01_APPROVAL_REQUIRED'};
+    });
   }
 }

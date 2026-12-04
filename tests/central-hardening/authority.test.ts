@@ -609,3 +609,87 @@ test('3R.1 mutable signing trust withdrawn after publication commit withholds th
   const view=await h.jobs.deliveryStatus(h.op,plan.id);
   assert.equal(view.delivery,'NEVER_DISPATCHED');assert.equal(view.receipt,null);
 });
+
+for(const cut of ['after-stage','after-confirmation'] as const){
+  test('3R.2 recovery after process termination '+cut,async()=>{
+    const {id,settings}=await h.grant(true);
+    await killAtCentralBoundary({cut,token:h.s.maker.token,identity:h.s.maker.identity,approval:id,settings,
+      keys:[...h.f.trust].map(([kid,{publicKey,...key}])=>[kid,{...key,pem:String(publicKey.export({type:'spki',format:'pem'}))}])});
+    const status=await h.readiness.proposalStatus(h.op,id);
+    assert.equal(status.status,cut==='after-stage'?'STAGED_TIME_UNCONFIRMED':'STAGED_CONFIRMED');
+    assert.equal(status.latestPersisted,'1');assert.equal(status.effectiveRevision,null);
+    assert.equal(status.latestConfirmed,cut==='after-stage'?null:'1');
+    await assert.rejects(h.readiness.stage(h.op,1,settings,id),/GRANT_UNAVAILABLE/);
+    const fresh=await h.grant(true);
+    assert.equal((await h.readiness.stage(h.op,1,settings,fresh.id)).status,'STAGED');
+    assert.equal((await h.readiness.proposalStatus(h.op,id)).status,status.status);
+    const newer=await h.readiness.proposalStatus(h.op,fresh.id);
+    assert.equal(newer.latestConfirmed,'2');assert.equal(newer.effectiveRevision,null);
+  });
+}
+test('3R.2 mutable consent trust withdrawn after persistence quarantines latest revision',async t=>{
+  const first=await h.grant(true);
+  await h.readiness.stage(h.op,0,first.settings,first.id);
+  const second=await h.grant(true);
+  const db=h.ctx.database,run=db.run.bind(db);
+  const hook=t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await run(...args);
+    h.f.trust.delete(h.s.consent);
+    return result;
+  });
+  assert.equal((await h.readiness.stage(h.op,1,second.settings,second.id)).status,'STAGED_TIME_UNCONFIRMED');
+  hook.mock.restore();
+  const state=await h.readiness.proposalStatus(h.op,second.id);
+  assert.equal(state.latestPersisted,'2');assert.equal(state.latestConfirmed,'1');assert.equal(state.effectiveRevision,null);
+});
+test('3R.2 concurrent staging of identical grant consumes once and binds immutable confirmation',async()=>{
+  const {id,settings}=await h.grant(true);
+  const results=await Promise.allSettled([h.readiness.stage(h.op,0,settings,id),h.readiness.stage(h.op,0,settings,id)]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  const [e]=await h.ctx.database.run(h.op,tx=>tx.$queryRaw<{approval_id:string;proof_sha256:string;signer_id:string;config_sha256:string}[]>`SELECT * FROM zop.proposal_confirmation`);
+  assert.equal(e.approval_id,id);assert.equal(e.signer_id,h.s.authoriser);assert.equal(e.config_sha256,hash(canon(settings)));
+  assert.equal(e.proof_sha256,(await admin.approval_grant.findUniqueOrThrow({where:{id}})).ops_grant_sha256);
+  for(const scope of [{tenantId:randomUUID(),siteId:h.op.siteId},{tenantId:h.op.tenantId,siteId:randomUUID()}]){
+    assert.deepEqual(await h.ctx.database.run(scope,tx=>tx.$queryRaw`SELECT * FROM zop.proposal_confirmation`),[]);
+    assert.deepEqual(await h.ctx.database.run(scope,tx=>tx.$queryRaw`SELECT * FROM zop.site_configuration_revision`),[]);
+  }
+});
+test('3R.2 direct insertion quarantined and table or function promotion denied to runtime',async()=>{
+  const {id,settings}=await h.grant(true),revision=randomUUID();
+  await h.ctx.database.run(h.op,tx=>tx.site_configuration_revision.create({data:{...scope(h.op),id:revision,revision_no:1,
+    approval_id:id,settings_wire:canon(settings),config_sha256:hash(canon(settings))}}));
+  await assert.rejects(h.ctx.database.run(h.op,tx=>tx.$executeRaw`INSERT INTO zop.proposal_confirmation DEFAULT VALUES`),/permission denied/);
+  await assert.rejects(h.ctx.database.run(h.op,tx=>tx.$queryRaw`SELECT zop.confirm_proposal(${revision}::uuid,${id}::uuid,'x','x',now())`),/permission denied/);
+  await assert.rejects(h.ctx.database.run(h.op,tx=>tx.$executeRaw`UPDATE zop.site_configuration_revision SET settings_wire='{}'`),/permission denied/);
+  assert.equal((await h.readiness.proposalStatus(h.op,id)).status,'STAGED_TIME_UNCONFIRMED');
+});
+
+for(const committed of [false,true]) test('3R.2 lost confirmation acknowledgement with commit '+committed,async t=>{
+  const {id,settings}=await h.grant(true);
+  const db=h.ctx.provision,run=db.run.bind(db);
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    if(committed) await run(...args);
+    throw Error('SIMULATED_CONNECTION_LOSS');
+  });
+  const response=await h.readiness.stage(h.op,0,settings,id);
+  assert.equal(response.status,'STAGED_CONFIRMATION_UNKNOWN');
+  const status=await h.readiness.proposalStatus(h.op,id);
+  assert.equal(status.status,committed?'STAGED_CONFIRMED':'STAGED_TIME_UNCONFIRMED');
+  await assert.rejects(h.readiness.stage(h.op,1,settings,id),/GRANT_UNAVAILABLE/);
+  assert.equal(status.effectiveRevision,null);
+});
+
+test('3R.2 deferred consent expires between successful insert and transaction completion',async()=>{
+  const {id,settings}=await h.grant(true);
+  const [clock]=await admin.$queryRaw<{expiry:Date}[]>`SELECT clock_timestamp()+interval '2 seconds' AS expiry`;
+  await admin.site_authoriser_key.update({where:{id:h.s.authoriser},data:{valid_until:clock.expiry}});
+  await assert.rejects(h.ctx.database.run(h.op,async tx=>{
+    await tx.site_configuration_revision.create({data:{...scope(h.op),id:randomUUID(),revision_no:1,
+      approval_id:id,settings_wire:canon(settings),config_sha256:hash(canon(settings))}});
+    assert.ok((await tx.approval_grant.findUniqueOrThrow({where:{id}})).consumed_at);
+    await tx.$executeRaw`SELECT pg_sleep_until(${clock.expiry}::timestamptz)`;
+    await tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+  }),/CONFIG_CONSENT_UNAVAILABLE/);
+  assert.equal((await h.readiness.proposalStatus(h.op,id)).status,'ABSENT');
+  assert.equal((await admin.approval_grant.findUniqueOrThrow({where:{id}})).consumed_at,null);
+});

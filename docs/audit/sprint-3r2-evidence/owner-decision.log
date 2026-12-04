@@ -1,0 +1,141 @@
+# FORMAL ARCHITECTURE OWNER DECISION
+## ZypoOps One — O1 Sprint 3R.2
+
+Decision ID: ADR-O1-3R1-001
+
+Decision title: Configuration Proposal Persistence and Temporal Authority
+
+Decision date: 4 December 2026
+
+Approval authority: Architecture Owner, Zyposoft Technologies Private Limited
+
+Decision status: APPROVED_FOR_TEST_ONLY_ENGINEERING
+
+### 1. Explicit owner approval
+
+I hereby approve ADR-O1-3R1-001 for the restricted purpose of O1 Sprint 3R.2 synthetic engineering and verification.
+
+I approve the architecture that separates durable configuration proposal persistence from configuration execution authority.
+
+I explicitly authorise the permanent consumption of a one-time MC-09 grant for an exact, immutable, non-executable configuration proposal when consent validity at the physical commit instant cannot subsequently be established, subject to the mandatory conditions below and the existing shared-contract governance boundary.
+
+### 2. Mandatory approved semantics
+
+1. A configuration proposal is an immutable management record, not permission to execute or apply configuration.
+
+2. Proposal persistence and associated grant consumption must remain atomic.
+
+3. Where the staging transaction rolls back, both the configuration revision and grant consumption must roll back.
+
+4. Where the staging transaction commits but timely confirmation cannot be established, the proposal must remain durably quarantined and ineligible for application.
+
+5. Missing confirmation must fail closed, including after process termination, acknowledgement loss, database restart and service recovery.
+
+6. A consumed grant must never be recycled, reset or reused.
+
+7. An uncertain proposal requires fresh independent consent, a new one-time grant and a new proposal revision before it can proceed through the authorised lifecycle.
+
+8. A confirmed proposal does not automatically become executable.
+
+9. Latest persisted revision, latest confirmed proposal and effective configuration must remain explicitly distinct.
+
+10. No uncertain or unconfirmed proposal may change the effective configuration.
+
+11. Future configuration application must independently verify current authority, exact digest binding, applicable LOCAL-01 controls, clinical maintenance locks and readiness.
+
+12. Existing effective configuration and lawful local clinical operation must remain unaffected by staging uncertainty.
+
+### 3. MC-09 and joint contract boundary
+
+I approve the proposed staging-grant semantics as an internal architecture decision for synthetic O1 development.
+
+Do not silently change the normative meaning of MC-09 APPLY_SITE_CONFIG.
+
+Review the existing signed management contracts and determine whether the approved staging interpretation can be implemented without changing the normative shared contract.
+
+Where possible, implement the proposal-persistence and quarantine safeguards without changing the existing wire schema or production contract semantics.
+
+If an explicit contract amendment is necessary:
+
+- Prepare a versioned contract amendment proposal.
+- Document the exact semantic changes.
+- Identify affected producers and consumers.
+- Preserve backward compatibility where possible.
+- Record the joint approval dependency.
+- Do not fabricate approval from clinical, security, customer or other independent authorities.
+- Keep affected normative contract changes blocked until the required approvals exist.
+
+This architecture-owner approval authorises all isolated synthetic implementation work that does not require an outstanding independent approval.
+
+It does not waive joint production contract governance.
+
+### 4. Implementation authorisation
+
+You are authorised to resume O1 Sprint 3R.2 from Wave C, subject to the approved architecture and contract boundaries above.
+
+First, update the existing ADR:
+
+docs/adr/ADR-O1-3R1-001-Configuration-Temporal-Authority.md
+
+Record this explicit owner decision, its date, scope, limitations and approval provenance.
+
+Preserve the original proposed decision and history.
+
+Then continue the previously authorised implementation waves:
+
+- Wave C — Durable proposal eligibility
+- Wave D — Grant and revision integrity
+- Wave E — Database enforcement
+- Wave F — Deterministic acceptance tests
+- Wave G — Consolidated regression
+- Wave H — Report and candidate freeze
+
+Introduce additive Migration 006 if justified.
+
+Preserve migrations 001–005 byte-for-byte.
+
+Complete all previously specified deterministic tests, process termination cases, concurrency tests, historical evidence checks and ten consecutive final-candidate central regression runs.
+
+Do not repeat completed Wave A and Wave B work unnecessarily. Revalidate the relevant baseline identifiers and incorporate the approval into the evidence register.
+
+### 5. Approval exclusions
+
+This decision does NOT authorise:
+
+- Sprint 4 implementation.
+- Production PKI or trust infrastructure.
+- Production operator ingress.
+- Real privileged execution.
+- Real configuration application.
+- Customer deployment.
+- Clinical production use.
+- Closure of OD01–OD08.
+- Closure of Q01–Q07.
+- Closure of any of the six existing governance blockers.
+- Independent acceptance of any technical finding.
+
+Do not alter the accepted Sprint 2R runtime boundary.
+
+Do not weaken any previously accepted security or concurrency guarantee.
+
+Do not commit or push without separate authorisation.
+
+### 6. Required final outcome
+
+Produce one consolidated Sprint 3R.2 implementation report, updated checkpoint, remediation traceability register and complete runtime evidence package.
+
+Report all mandatory machine-readable verdict fields from the original Sprint 3R.2 brief.
+
+Distinguish explicitly between:
+
+- Architecture-owner approval.
+- Joint contract approval, if applicable.
+- Implementation completion.
+- Local synthetic runtime verification.
+- Hosted CI verification.
+- Independent finding closure.
+- Production readiness.
+
+Keep Sprint 4 blocked until the exact final remediation candidate has passed hosted CI and consolidated independent re-audit.
+
+Proceed from Wave C through Wave H within these approved boundaries. Do not stop again for the same architecture-owner decision.
