@@ -1,0 +1,790 @@
+{
+  "candidate_source_sha256": "f2855c0efe6a3ee8bcf60478a15728062d1f1f3e83d5c2f081864e67124eba69",
+  "runs": [
+    {
+      "log": "baseline-central-failure.log",
+      "sha256": "6d9505614851646eb158913500c830c3db3039d793028d5542c24542c2797aaa",
+      "bytes": 8715
+    },
+    {
+      "log": "baseline-witnesses.log",
+      "sha256": "8a4b88c1de65d427d7799a5417edb7d85a7d588c38d0d9fc2ba443d8ef6fa0b6",
+      "bytes": 850
+    },
+    {
+      "log": "baseline.log",
+      "sha256": "ffbb1c80352b6e92e45332fd62b82fa4fb47a40ae57db1565442dfa27c893401",
+      "bytes": 2025
+    },
+    {
+      "name": "build-linux-race",
+      "args": [
+        "go",
+        "test",
+        "-c",
+        "-o",
+        "D:\\ZypoOps-One\\.work\\sprint3r1\\linux-race\\",
+        "-race",
+        "-ldflags",
+        "-linkmode=external -extldflags=-Wl,--dynamic-linker,/mnt/host/d/ZypoOps-One/.work/linux-glibc/ld-linux-x86-64.so.2,-rpath,/mnt/host/d/ZypoOps-One/.work/linux-glibc",
+        "./..."
+      ],
+      "environment": {
+        "GOOS": "linux",
+        "GOARCH": "amd64",
+        "CGO_ENABLED": "1",
+        "CC": "D:/ZypoOps-One/.work/zigtool/ziglang/zig.exe cc -target x86_64-linux-gnu.2.36",
+        "ZIG_GLOBAL_CACHE_DIR": "D:\\ZypoOps-One\\.work\\zig-global",
+        "ZIG_LOCAL_CACHE_DIR": "D:\\ZypoOps-One\\.work\\zig-local"
+      },
+      "exit": 0,
+      "seconds": 17.88,
+      "log": "build-linux-race.log",
+      "sha256": "f6fae633e1b00c2bb3660280c0feb1d0701230e8501610dd98a82fb63db5a164",
+      "bytes": 888
+    },
+    {
+      "name": "build-linux",
+      "args": [
+        "go",
+        "test",
+        "-c",
+        "-o",
+        "D:\\ZypoOps-One\\.work\\sprint3r1\\linux\\",
+        "./..."
+      ],
+      "environment": {
+        "GOOS": "linux",
+        "GOARCH": "amd64",
+        "CGO_ENABLED": "0"
+      },
+      "exit": 0,
+      "seconds": 4.61,
+      "log": "build-linux.log",
+      "sha256": "f6fae633e1b00c2bb3660280c0feb1d0701230e8501610dd98a82fb63db5a164",
+      "bytes": 888
+    },
+    {
+      "name": "central-01",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 85.88,
+      "log": "central-01.log",
+      "sha256": "e5232bc010e5b9130677576bc2cd2fa933e587eb36b238f929d77e40f403b393",
+      "bytes": 12046,
+      "suite_pass_counts": [
+        5,
+        13,
+        61
+      ]
+    },
+    {
+      "name": "central-02",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 78.0,
+      "log": "central-02.log",
+      "sha256": "a0231976a3fb68d897c03c3dc83486dbaf01d545c3ba6fdbf46ba0b3371f8604",
+      "bytes": 11536,
+      "suite_pass_counts": [
+        5,
+        13,
+        64
+      ]
+    },
+    {
+      "name": "central-03",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 69.31,
+      "log": "central-03.log",
+      "sha256": "afe1aa69edeedb8272c5709b4d7bd866a118f0558d4e13849de3330b2df19050",
+      "bytes": 11585,
+      "suite_pass_counts": [
+        5,
+        13,
+        65
+      ]
+    },
+    {
+      "name": "central-04",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 60.86,
+      "log": "central-04.log",
+      "sha256": "3b9a25e17fae07f37a016b7055312fb6e0e40c17a7355f92744d3029c5657369",
+      "bytes": 11623,
+      "suite_pass_counts": [
+        5,
+        13,
+        65
+      ]
+    },
+    {
+      "name": "central-05",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 65.31,
+      "log": "central-05.log",
+      "sha256": "bd0e01f6dad1e8cbae8742907bb0e8c354cd2349274105452f3966c213b452a5",
+      "bytes": 12059,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-06",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 63.2,
+      "log": "central-06.log",
+      "sha256": "f354f666fd828ec3489661b2b1e752cc23391ffb4a30580be895a2d25a188185",
+      "bytes": 12060,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-07",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 61.06,
+      "log": "central-07.log",
+      "sha256": "a4c639971d3ea545ee49f7eb265511645a77336cba71f6ff6c9c369f910a3568",
+      "bytes": 12005,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-08",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 62.69,
+      "log": "central-08.log",
+      "sha256": "4007e8a5596bf3df58db286bd97b3da44bfa66815795859bd4a93ba82f2d70a4",
+      "bytes": 12056,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-09",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 63.86,
+      "log": "central-09.log",
+      "sha256": "f6dd8037f38bc71934099d846ff25383bcbb89235754df73e4e27c0ab8978d4c",
+      "bytes": 12059,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-10",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "1"
+      },
+      "exit": 0,
+      "seconds": 60.67,
+      "log": "central-10.log",
+      "sha256": "cbcd1f02595eb83a55e6323669422254c40da0bf6f50b2b7988bcde0d1e10019",
+      "bytes": 12048,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-11",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 84.66,
+      "log": "central-11.log",
+      "sha256": "b98e1c3d1d9eaf3c686f462d0c5fd65b7f785a16ab1b37a4856edf956bd4d19b",
+      "bytes": 12020,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-12",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 69.89,
+      "log": "central-12.log",
+      "sha256": "53a3651d82a41bd1789ec22fd411cd2206a9a63781b1cd4cd0eb346dd8c111f0",
+      "bytes": 12050,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-13",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 58.5,
+      "log": "central-13.log",
+      "sha256": "42e8d556e6ef243df270ea398c1b07c94d66c03300a75ceb611aa3c8eecb8b53",
+      "bytes": 12058,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-14",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 64.28,
+      "log": "central-14.log",
+      "sha256": "fa981237299bd1bbdefdc4218d93b75740dcbc9d4863f741d92aa35a27bb6a84",
+      "bytes": 12018,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "name": "central-15",
+      "args": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      },
+      "exit": 0,
+      "seconds": 67.7,
+      "log": "central-15.log",
+      "sha256": "a36498bddd8e708b29acf9ae1fe47ef6a0f0ba7492caa37ef55b6ba3c54aec80",
+      "bytes": 12064,
+      "suite_pass_counts": [
+        5,
+        13,
+        70
+      ]
+    },
+    {
+      "log": "export-linux.log",
+      "sha256": "a630d14040ebc1d4abf5200b2029e1e0f0e56e8890ae56b94fb5041c8c6eafda",
+      "bytes": 306
+    },
+    {
+      "log": "export-windows.log",
+      "sha256": "f3537ae73c3b771e9e6541aceadf89328d2dc005ac8e0527bb0db9beaf56c70e",
+      "bytes": 359
+    },
+    {
+      "name": "frozen-lint",
+      "args": [
+        "pnpm.cmd",
+        "lint"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 3.2,
+      "log": "frozen-lint.log",
+      "sha256": "e525215478153869d9d453ddda3298f60e4afc9c36b05fefafcd6bbca66e81da",
+      "bytes": 95
+    },
+    {
+      "name": "frozen-typecheck",
+      "args": [
+        "pnpm.cmd",
+        "typecheck"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 4.52,
+      "log": "frozen-typecheck.log",
+      "sha256": "8aef6a41fde4293a7754a8bd473580baeae39e21d693ea7a17174c72dfafb61d",
+      "bytes": 74
+    },
+    {
+      "name": "generate",
+      "args": [
+        "node",
+        "scripts/generate-types.mjs"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 0.08,
+      "log": "generate.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "lint",
+      "args": [
+        "pnpm.cmd",
+        "lint"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 8.55,
+      "log": "lint.log",
+      "sha256": "e525215478153869d9d453ddda3298f60e4afc9c36b05fefafcd6bbca66e81da",
+      "bytes": 95
+    },
+    {
+      "name": "linux-cryptography",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux/cryptography.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 3.56,
+      "log": "linux-cryptography.log",
+      "sha256": "df1a85cb06381be0b4b99a1e2cce71c6d5b44ae8f37924eceb48fd152de83de9",
+      "bytes": 2097
+    },
+    {
+      "name": "linux-local-helper",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux/local-helper.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 0.67,
+      "log": "linux-local-helper.log",
+      "sha256": "22475c79a91304cdde873180c0f519b0a1c84a668d24d1d4d5a8cb47910dd8cd",
+      "bytes": 1819
+    },
+    {
+      "name": "linux-local-policy",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux/local-policy.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 0.47,
+      "log": "linux-local-policy.log",
+      "sha256": "7d5b6136703557ce4a066f6c71f515590c564b49847b236b7f95b937087aca4f",
+      "bytes": 3345
+    },
+    {
+      "name": "linux-race-cryptography",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux-race/cryptography.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 1.62,
+      "log": "linux-race-cryptography.log",
+      "sha256": "2e3ba00db48cf85bd8e2967235fe97b66e83b363677c4bc0452eda9e763969a5",
+      "bytes": 2097
+    },
+    {
+      "name": "linux-race-local-helper",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux-race/local-helper.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 2.38,
+      "log": "linux-race-local-helper.log",
+      "sha256": "db48d268e84587e170ec6df9530bca9d0bc577d3602068947a71a837574a28d0",
+      "bytes": 1819
+    },
+    {
+      "name": "linux-race-local-policy",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux-race/local-policy.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 3.2,
+      "log": "linux-race-local-policy.log",
+      "sha256": "51d3423f5649214bf7355fb3e05f40d73cc79f7b8fc62e0131c76649f46e9098",
+      "bytes": 3345
+    },
+    {
+      "name": "linux-race-site-agent",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux-race/site-agent.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 16.0,
+      "log": "linux-race-site-agent.log",
+      "sha256": "f6f5ba2acf10cef829bf7a43b19c1cdc4e49bb4d4dc67f7fc62692af30e01b2f",
+      "bytes": 1693
+    },
+    {
+      "name": "linux-race-sprint2",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux-race/sprint2.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 129.84,
+      "log": "linux-race-sprint2.log",
+      "sha256": "31490a52063fa98ab5233d85e050099ac697546c402980b0ddc4109a91032a77",
+      "bytes": 20277
+    },
+    {
+      "name": "linux-site-agent",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux/site-agent.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 5.16,
+      "log": "linux-site-agent.log",
+      "sha256": "ef2d403df45a6efe859929288ca52f79e0bb8c4a0c941aa7bcb199927e2ecc43",
+      "bytes": 1692
+    },
+    {
+      "name": "linux-sprint2",
+      "args": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r1/linux/sprint2.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 31.86,
+      "log": "linux-sprint2.log",
+      "sha256": "19e22f8fc27cd25e260a80e5b25f596283ac15c1957fd8e9858c6bf216728a13",
+      "bytes": 20277
+    },
+    {
+      "name": "prisma",
+      "args": [
+        "node",
+        "node_modules/prisma/build/index.js",
+        "generate",
+        "--schema",
+        "packages/database/schema.prisma"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 4.17,
+      "log": "prisma.log",
+      "sha256": "ade1ae45d956674011d89e23c87d2ee83a48ff94df0ad8864486a957d0d73a68",
+      "bytes": 419
+    },
+    {
+      "log": "source-freeze.log",
+      "sha256": "efb9d6b5750551aa9d2334c254f0f3af54e812b0a3a7e16e47a5d4ef451806f2",
+      "bytes": 1216
+    },
+    {
+      "log": "static-final.log",
+      "sha256": "910cbed12312e9a1b63f800fd22e79679c68dbfe0df35a128e12a4da466d4859",
+      "bytes": 180
+    },
+    {
+      "name": "test-interop",
+      "args": [
+        "pnpm.cmd",
+        "test:interop"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 5.3,
+      "log": "test-interop.log",
+      "sha256": "e57c260824f43e2e3a614434771b5f0d2b63576dc1d38b81fcfd61e803fafb08",
+      "bytes": 298
+    },
+    {
+      "name": "test",
+      "args": [
+        "pnpm.cmd",
+        "test"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 2.19,
+      "log": "test.log",
+      "sha256": "bb81400d26e3cd2e52574f916762a9b7b7e400320b3dd32261d825dd5977efbd",
+      "bytes": 1425
+    },
+    {
+      "name": "typecheck",
+      "args": [
+        "pnpm.cmd",
+        "typecheck"
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 8.44,
+      "log": "typecheck.log",
+      "sha256": "8aef6a41fde4293a7754a8bd473580baeae39e21d693ea7a17174c72dfafb61d",
+      "bytes": 74
+    },
+    {
+      "name": "vet-linux",
+      "args": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "environment": {
+        "GOOS": "linux",
+        "GOARCH": "amd64",
+        "CGO_ENABLED": "0"
+      },
+      "exit": 0,
+      "seconds": 14.86,
+      "log": "vet-linux.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "vet",
+      "args": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 15.62,
+      "log": "vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "log": "wave-b.log",
+      "sha256": "b7bc1a1fda0bd95664536facf2a797e8e98ab9793b286f624ea7cdd423258b4e",
+      "bytes": 1180
+    },
+    {
+      "log": "wave-c.log",
+      "sha256": "4d5b99061a5e735f76c597c104130d78e5bf16cf95e533902cf540d0fb0673fb",
+      "bytes": 1253
+    },
+    {
+      "log": "wave-d.log",
+      "sha256": "1c54aebbce7ff6b379bb3cae904fc6c96bdc5b3ab23a31b69a37c5c130ece407",
+      "bytes": 211
+    },
+    {
+      "log": "wave-e.log",
+      "sha256": "9c052f55b83da4cd550a5fb77dac7483a23d18a76a5d55aefdd555d315da3273",
+      "bytes": 1060
+    },
+    {
+      "log": "wave-f.log",
+      "sha256": "687ceb1af0dcc091a4c6792b373796853b0eeb88ef2a8d0ad2e047be7fa65fb8",
+      "bytes": 1447
+    },
+    {
+      "name": "windows-race",
+      "args": [
+        "go",
+        "test",
+        "-count=1",
+        "-race",
+        "-json",
+        "./..."
+      ],
+      "environment": {
+        "CGO_ENABLED": "1",
+        "CC": "clang",
+        "PATH": "D:\\ZypoOps-One\\.work\\llvm-mingw-20261117-ucrt-x86_64\\bin plus inherited PATH"
+      },
+      "exit": 0,
+      "seconds": 28.56,
+      "log": "windows-race.log",
+      "sha256": "7b52e69e7620c0b50d193866109afb78208ecb526871623d268e54318b58d2d6",
+      "bytes": 78766
+    },
+    {
+      "name": "windows",
+      "args": [
+        "go",
+        "test",
+        "-count=1",
+        "-json",
+        "./..."
+      ],
+      "environment": {},
+      "exit": 0,
+      "seconds": 8.48,
+      "log": "windows.log",
+      "sha256": "c7c72ede93de62bb64cb19f4e61aef5d51e87817926298e26480c5d439e09349",
+      "bytes": 78745
+    }
+  ],
+  "scope": "Local synthetic evidence. Named Go helper-process skips are expected. Historical baseline-central-failure.log is an observed failing run."
+}

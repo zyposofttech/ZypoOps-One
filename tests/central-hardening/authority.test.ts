@@ -1,7 +1,8 @@
-import {after,beforeEach,afterEach,test} from 'node:test';
+import {after,beforeEach,afterEach,test,type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {PrismaClient,type Prisma} from '@prisma/client';
+import {killAtCentralBoundary} from '../central/receipt-cut.ts';
 import {fixture} from '../central/fixture.ts';
 import {createSyntheticApplication} from '../../services/ops-api/modules/application.ts';
 import {SyntheticContext,canon,hash,scope} from '../../services/ops-api/modules/context.ts';
@@ -59,7 +60,7 @@ afterEach(async()=>{await h.app.close();});
 after(async()=>{await admin.$disconnect();});
 
 // Commit the change only once PostgreSQL confirms the competing transaction is waiting.
-async function race<T>(change:(tx:Prisma.TransactionClient)=>Promise<unknown>,operation:()=>Promise<T>) {
+async function race<T>(change:(tx:Prisma.TransactionClient)=>Promise<unknown>,operation:()=>Promise<T>,onBlocked?:()=>void) {
   let outcome:Promise<PromiseSettledResult<T>[]>|undefined;
   await admin.$transaction(async tx=>{
     await change(tx);
@@ -68,7 +69,7 @@ async function race<T>(change:(tx:Prisma.TransactionClient)=>Promise<unknown>,op
     const deadline=Date.now()+5000;
     for(;;){
       const [{waiting}]=await tx.$queryRaw<{waiting:boolean}[]>`SELECT EXISTS(SELECT FROM pg_stat_activity WHERE ${pid}::int=ANY(pg_blocking_pids(pid))) AS waiting`;
-      if(waiting)break;
+      if(waiting){onBlocked?.();break;}
       assert.ok(Date.now()<deadline,'operation reached the database lock barrier');
     }
   });
@@ -271,4 +272,340 @@ test('historical deployment survives current health, trust, commercial, backup a
   await blocked('INSTALLATION');
   await h.customer('EXITED');await blocked('CUSTOMER');
   assert.equal((await h.jobs.deliveryStatus(h.op,plan.id)).receipt,receipt);
+});
+
+test('3R.1 dispatch withholds bytes when the clock passes expiry during commit acknowledgement',async t=>{
+  await h.enroll();
+  const plan=await h.plan();
+  await plan.create();
+  const db=h.ctx.database;
+  const original=db.run.bind(db);
+  let advance=true;
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await original(...args);
+    if(advance) {
+      advance=false;
+      const expired=Date.now()+86400000;
+      t.mock.method(Date,'now',()=>expired);
+    }
+    return result;
+  });
+  assert.equal(await h.jobs.next(h.device),null);
+  const status=await h.jobs.deliveryStatus(h.op,plan.id);
+  assert.equal(status.delivery,'NEVER_DISPATCHED');
+  assert.equal(status.receipt,null);
+  assert.equal(await admin.job_attempt.count({where:{job_id:plan.id,state:'NOT_PUBLISHED'}}),1);
+});
+
+
+test('3R.1 configuration final consent failure rolls back revision and consumption',async()=>{
+  const {id,settings}=await h.grant(true);
+  await changes.expiredConsent();
+  await assert.rejects(h.ctx.database.run(h.op,tx=>tx.site_configuration_revision.create({
+    data:{...scope(h.op),id:randomUUID(),revision_no:1,config_sha256:hash(canon(settings)),approval_id:id}
+  })));
+  assert.equal(await admin.site_configuration_revision.count({where:scope(h.op)}),0);
+  assert.equal((await admin.approval_grant.findUniqueOrThrow({where:{id}})).consumed_at,null);
+});
+
+const dispatchBarriers={
+  scope:(tx:Prisma.TransactionClient)=>tx.$queryRaw`SELECT id FROM zop.tenant WHERE id=${h.s.tenantId}::uuid FOR UPDATE`,
+  site:(tx:Prisma.TransactionClient)=>tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${h.s.siteId},5))`,
+  insert:(tx:Prisma.TransactionClient)=>tx.$executeRaw`LOCK TABLE zop.job_attempt IN SHARE MODE`,
+  audit:(tx:Prisma.TransactionClient)=>tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${h.s.siteId},1))`,
+};
+for(const [boundary,lock] of Object.entries(dispatchBarriers)) {
+  test('3R.1 dispatch expiry at PostgreSQL '+boundary+' wait withholds first delivery',async t=>{
+    await h.enroll();
+    const plan=await h.plan();await plan.create();
+    const job=await admin.management_job.findUniqueOrThrow({where:{id:plan.id}});
+    const wire=await race(lock,()=>h.jobs.next(h.device),()=>{
+      t.mock.method(Date,'now',()=>+job.expires_at+1);
+    });
+    assert.equal(wire,null);
+    const status=await h.jobs.deliveryStatus(h.op,plan.id);
+    assert.equal(status.delivery,'NEVER_DISPATCHED');
+    assert.equal(status.receipt,null);
+    assert.equal(await admin.job_attempt.count({where:{job_id:plan.id,state:'PUBLICATION_POSSIBLE'}}),0);
+  });
+}
+
+test('3R.1 signer expires while stage is waiting for enrolled consent',async t=>{
+  const grant=await h.grant(true);
+  const end=Date.now()+60_000;
+  await admin.site_authoriser_key.update({where:{id:h.s.authoriser},data:{valid_until:new Date(end)}});
+  await assert.rejects(race(
+    tx=>tx.$queryRaw`SELECT id FROM zop.site_authoriser_key WHERE id=${h.s.authoriser}::uuid FOR UPDATE`,
+    ()=>h.readiness.stage(h.op,0,grant.settings,grant.id),
+    ()=>{t.mock.method(Date,'now',()=>end+1);}
+  ),/CONSENT_BINDING/);
+  assert.equal(await admin.site_configuration_revision.count({where:scope(h.op)}),0);
+  assert.equal((await admin.approval_grant.findUniqueOrThrow({where:{id:grant.id}})).consumed_at,null);
+});
+
+test('3R.1 overlapping slow polls have one owner and later retry preserves the bundle',{timeout:10000},async t=>{
+  await h.enroll();
+  const plan=await h.plan();
+  await plan.create();
+  const db=h.ctx.database,run=db.run.bind(db);
+  const committed=Promise.withResolvers<void>(),release=Promise.withResolvers<void>();
+  let first=true;
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await run(...args);
+    if(first){first=false;committed.resolve();await release.promise;}
+    return result;
+  });
+  const pending=h.jobs.next(h.device);
+  try {
+    await committed.promise;
+    // The barrier keeps the first call in flight past the existing retry interval.
+    await new Promise(resolve=>setTimeout(resolve,300));
+    const count=process.env.SPRINT3R1_STRESS==='1'?64:8;
+    const others=await Promise.all(Array.from({length:count},()=>h.jobs.next(h.device)));
+    assert.deepEqual(others,Array(count).fill(null));
+  } finally { release.resolve(); }
+  const wire=await pending;
+  assert.ok(wire);
+  await new Promise(resolve=>setTimeout(resolve,300));
+  assert.equal(await h.jobs.next(h.device),wire);
+  assert.equal(await admin.job_attempt.count({where:{job_id:plan.id}}),2);
+});
+
+// Pause the first service transaction after its operation, with all locks held.
+// Release only once PostgreSQL identifies the second backend as its waiter.
+async function ordered<A,B>(t:TestContext,db:typeof h.ctx.database,first:()=>Promise<A>,second:()=>Promise<B>,transactionNumber=1) {
+  const original=db.run.bind(db),ready=Promise.withResolvers<number>(),release=Promise.withResolvers<void>();
+  let calls=0;
+  const hook=t.mock.method(db,'run',async (p:Parameters<typeof db.run>[0],op:Parameters<typeof db.run>[1])=>{
+    if(++calls!==transactionNumber) return original(p,op);
+    return original(p,async tx=>{
+      const value=await op(tx);
+      const [{pid}]=await tx.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+      ready.resolve(pid);await release.promise;
+      return value;
+    });
+  });
+  const left=first();
+  const pid=await Promise.race([ready.promise,left.then(()=>{throw Error('barrier missed');})]);
+  const right=Promise.allSettled([second()]);
+  try {
+    const end=performance.now()+4000;
+    for(;;){
+      const [{blocked}]=await admin.$queryRaw<{blocked:boolean}[]>`SELECT EXISTS(SELECT FROM pg_stat_activity WHERE ${pid}::int=ANY(pg_blocking_pids(pid))) AS blocked`;
+      if(blocked) break;
+      assert.ok(performance.now()<end,'second backend waited on first');
+    }
+  } finally {release.resolve();hook.mock.restore();}
+  const [a,[b]]=await Promise.all([left,right]);
+  return {a,b};
+}
+
+for(const projection of ['health','onboarding']) for(const first of ['projection','revocation']){
+  test('3R.1 ordered '+projection+' and agent '+first+' first',async t=>{
+    await h.enroll();const plan=await h.plan();
+    const read=async()=>projection==='health'?(await status()).identityValid:(await h.app.get(OnboardingService).assess(h.op,plan.id)).current.agent;
+    const revoke=()=>h.enrol.revoke(h.op,h.s.agent);
+    if(first==='projection'){
+      const result=await ordered(t,h.ctx.database,read,revoke);
+      assert.equal(result.a,true);assert.equal(result.b.status,'fulfilled');
+    }else{
+      const result=await ordered(t,h.ctx.database,revoke,read);
+      assert.deepEqual(result.b,{status:'fulfilled',value:false});
+    }
+    assert.equal(await read(),false);
+  });
+}
+
+for(const change of ['suspend','entitlement','successor','certificate','backupSigner'] as const){
+  for(const first of ['writer','dispatch']){
+    test('3R.1 ordered dispatch and '+change+' '+first+' first',async t=>{
+      await h.enroll();const plan=await h.plan();await plan.create();
+      const next=()=>h.jobs.next(h.device);
+      const provision=change==='suspend'||change==='successor';
+      const raw=change==='certificate'||change==='backupSigner';
+      const direct=(tx:Prisma.TransactionClient)=>change==='certificate'
+        ?tx.certificate_identity.updateMany({where:{installation_id:h.s.install},data:{revoked_at:new Date()}})
+        :tx.site_signing_key.updateMany({where:{kid:h.s.keys.backup},data:{revoked_at:new Date()}});
+      const write=async()=>{
+        if(change==='suspend') await h.customer('SUSPENDED_FOR_ONBOARDING');
+        else if(change==='entitlement') await h.entitlement(2,-1000,-5000);
+        else if(change==='successor') await h.registry.register(h.provision,{id:randomUUID(),hostDigest:'b'.repeat(64),product:h.s.product,replaces:h.s.install});
+        else await direct(admin);
+      };
+      if(first==='dispatch'){
+        const result=await ordered(t,h.ctx.database,next,write,2);
+        assert.ok(result.a);assert.equal(result.b.status,'fulfilled');
+        assert.equal(await next(),null);
+        assert.equal((await h.jobs.deliveryStatus(h.op,plan.id)).delivery,'RECONCILIATION_REQUIRED');
+      }else if(raw){
+        assert.equal(await race(direct,next),null);
+      }else{
+        const result=await ordered(t,provision?h.ctx.provision:h.ctx.database,write,next);
+        assert.deepEqual(result.b,{status:'fulfilled',value:null});
+      }
+      assert.equal(await admin.job_receipt.count({where:{job_id:plan.id}}),0);
+    });
+  }
+}
+
+test('3R.1 receipt chronology binds publication, event, envelope and observation',async()=>{
+  await h.enroll();const plan=await h.plan();await plan.create();
+  const job=await admin.management_job.findUniqueOrThrow({where:{id:plan.id}});
+  const receipt=(event:number,sent:number)=>{
+    const m=h.f.unsigned('MC-04',h.s,{job_id:job.id,execution_id:job.execution_id,observed_sha256:h.digest,stage:'VERIFIED',state:'SUCCEEDED',error_code:'NONE',event_at:new Date(event).toISOString()});
+    m.sent_at=new Date(sent).toISOString();return h.f.signed(m,h.s.keys.receipt);
+  };
+  const before=Date.now();
+  await assert.rejects(h.jobs.receipt(h.device,receipt(before,before)),/UNDELIVERED/);
+  await h.jobs.next(h.device);
+  const now=Date.now();
+  for(const [event,sent] of [[before-60000,now],[now+60000,now+60000],[now,now+60000],[now,now-100]]){
+    await assert.rejects(h.jobs.receipt(h.device,receipt(event,sent)),/RECEIPT_TIME/);
+  }
+  assert.equal(await admin.job_receipt.count({where:{job_id:job.id}}),0);
+  const valid=receipt(now,now);
+  await h.customer('SUSPENDED_FOR_ONBOARDING');
+  await admin.management_job.update({where:{id:job.id},data:{expires_at:new Date(0)}});
+  await h.jobs.receipt(h.device,valid);
+  await h.jobs.receipt(h.device,valid);
+  assert.equal(await admin.job_receipt.count({where:{job_id:job.id}}),1);
+});
+
+for(const cut of ['before-reservation','after-reservation','after-publication'] as const){
+  test('3R.1 central poll termination '+cut,{timeout:15000},async()=>{
+    await h.enroll();const plan=await h.plan();await plan.create();
+    const original=await admin.management_job.findUniqueOrThrow({where:{id:plan.id}});
+    await killAtCentralBoundary({cut,token:h.s.device.token,identity:h.s.device.identity,
+      keys:[...h.f.trust].map(([kid,{publicKey,...key}])=>[kid,{...key,pem:String(publicKey.export({type:'spki',format:'pem'}))}])});
+    const attempts=await admin.job_attempt.findMany({where:{job_id:plan.id}});
+    assert.deepEqual(attempts.map(a=>a.state),cut==='before-reservation'?[]:cut==='after-reservation'?['PUBLICATION_PENDING']:['PUBLICATION_POSSIBLE']);
+    const end=performance.now()+4000;
+    let wire:string|null=null;
+    while(!wire && performance.now()<end) wire=await h.jobs.next(h.device);
+    assert.equal(wire,original.bundle_wire);
+    assert.equal((await admin.management_job.findUniqueOrThrow({where:{id:plan.id}})).execution_id,original.execution_id);
+    assert.equal(await admin.job_receipt.count({where:{job_id:plan.id}}),0);
+  });
+}
+
+test('3R.1 withdrawal restored between polls retains authority only when no poll observed loss',async()=>{
+  await h.enroll();const plan=await h.plan();await plan.create();
+  const wire=await h.jobs.next(h.device);assert.ok(wire);
+  await h.customer('SUSPENDED_FOR_ONBOARDING');
+  await h.customer('ACTIVE');
+  const end=performance.now()+4000;
+  let retried:string|null=null;
+  while(!retried && performance.now()<end) retried=await h.jobs.next(h.device);
+  assert.equal(retried,wire);
+  await h.customer('SUSPENDED_FOR_ONBOARDING');
+  assert.equal(await h.jobs.next(h.device),null);
+  await h.customer('ACTIVE');assert.equal(await h.jobs.next(h.device),null);
+  assert.equal((await h.jobs.deliveryStatus(h.op,plan.id)).delivery,'RECONCILIATION_REQUIRED');
+});
+
+test('3R.1 staging rolls back when enrolled consent expires while waiting for audit',async()=>{
+  const grant=await h.grant(true);
+  const expires=Date.now()+1800;
+  await admin.site_authoriser_key.update({where:{id:h.s.authoriser},data:{valid_until:new Date(expires)}});
+  let outcome:Promise<PromiseSettledResult<unknown>[]>|undefined;
+  await admin.$transaction(async tx=>{
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${h.s.siteId},1))`;
+    const [{pid}]=await tx.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+    outcome=Promise.allSettled([h.readiness.stage(h.op,0,grant.settings,grant.id)]);
+    const end=performance.now()+4000;
+    for(;;){
+      const [{blocked}]=await tx.$queryRaw<{blocked:boolean}[]>`SELECT EXISTS(SELECT FROM pg_stat_activity WHERE ${pid}::int=ANY(pg_blocking_pids(pid))) AS blocked`;
+      if(blocked) break;
+      assert.ok(performance.now()<end,'stage reached the audit lock');
+    }
+    await tx.$executeRaw`SELECT pg_sleep_until(${new Date(expires+20)}::timestamptz)`;
+  });
+  assert.equal((await outcome!)[0].status,'rejected');
+  assert.equal(await admin.site_configuration_revision.count({where:scope(h.op)}),0);
+  assert.equal((await admin.approval_grant.findUniqueOrThrow({where:{id:grant.id}})).consumed_at,null);
+});
+
+test('3R.1 receipt settling a job between retry reservation and publication suppresses retry',async t=>{
+  await h.enroll();const plan=await h.plan();await plan.create();
+  assert.ok(await h.jobs.next(h.device));await new Promise(resolve=>setTimeout(resolve,300));
+  const job=await admin.management_job.findUniqueOrThrow({where:{id:plan.id}});
+  const wire=h.f.signed(h.f.unsigned('MC-04',h.s,{job_id:job.id,execution_id:job.execution_id,observed_sha256:h.digest,stage:'VERIFIED',state:'SUCCEEDED',error_code:'NONE',event_at:new Date().toISOString()}),h.s.keys.receipt);
+  const db=h.ctx.database,run=db.run.bind(db);let pending=true;
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await run(...args);
+    if(pending){pending=false;await h.jobs.receipt(h.device,wire);}
+    return result;
+  });
+  assert.equal(await h.jobs.next(h.device),null);
+  assert.equal((await h.jobs.deliveryStatus(h.op,plan.id)).receipt,wire);
+});
+
+for(const change of ['grant','consent']) for(const first of ['stage','withdrawal']){
+  test('3R.1 configuration '+change+' withdrawal with '+first+' first',async t=>{
+    const {id,settings}=await h.grant(true);
+    const stage=()=>h.readiness.stage(h.op,0,settings,id);
+    const direct=(tx:Prisma.TransactionClient)=>change==='grant'
+      ?tx.approval_grant.updateMany({where:{id},data:{revoked_at:new Date()}})
+      :tx.site_authoriser_key.updateMany({where:{id:h.s.authoriser},data:{revoked_at:new Date()}});
+    if(first==='withdrawal'){
+      await assert.rejects(race(direct,stage),/CONSENT_BINDING|GRANT_UNAVAILABLE/);
+    }else{
+      const result=await ordered(t,h.ctx.database,stage,()=>direct(admin));
+      assert.equal(result.a.status,'STAGED');assert.equal(result.b.status,'fulfilled');
+    }
+    assert.equal(await admin.site_configuration_revision.count({where:scope(h.op)}),first==='stage'?1:0);
+    assert.equal(!!(await admin.approval_grant.findUniqueOrThrow({where:{id}})).consumed_at,first==='stage');
+  });
+}
+
+test('3R.1 late configuration confirmation reports indeterminate committed staging',async t=>{
+  const {id,settings}=await h.grant(true);
+  const db=h.ctx.database,run=db.run.bind(db);
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await run(...args);
+    const late=Date.now()+86400000;t.mock.method(Date,'now',()=>late);
+    return result;
+  });
+  const result=await h.readiness.stage(h.op,0,settings,id);
+  assert.equal(result.status,'STAGED_TIME_UNCONFIRMED');
+  assert.equal(result.apply,'JOINT_LOCAL01_APPROVAL_REQUIRED');
+  assert.equal(await admin.site_configuration_revision.count({where:scope(h.op)}),1);
+  assert.ok((await admin.approval_grant.findUniqueOrThrow({where:{id}})).consumed_at);
+});
+
+test('3R.1 late retry publication withholds bytes and preserves the first possible delivery',async t=>{
+  await h.enroll();const plan=await h.plan();await plan.create();
+  assert.ok(await h.jobs.next(h.device));await new Promise(resolve=>setTimeout(resolve,300));
+  const db=h.ctx.database,run=db.run.bind(db);let calls=0;
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await run(...args);
+    if(++calls===2){
+      const late=Date.now()+86400000;t.mock.method(Date,'now',()=>late);
+    }
+    return result;
+  });
+  assert.equal(await h.jobs.next(h.device),null);
+  const view=await h.jobs.deliveryStatus(h.op,plan.id);
+  assert.equal(view.attempts,1);assert.equal(view.delivery,'RECONCILIATION_REQUIRED');assert.equal(view.receipt,null);
+});
+
+test('3R.1 exhausted reservation budget with a prior possible delivery requires reconciliation',async()=>{
+  await h.enroll();const plan=await h.plan();await plan.create();assert.ok(await h.jobs.next(h.device));
+  await admin.job_attempt.create({data:{...scope(h.op),id:randomUUID(),job_id:plan.id,attempt_no:20,state:'NOT_PUBLISHED',started_at:new Date()}});
+  assert.equal(await h.jobs.next(h.device),null);
+  const view=await h.jobs.deliveryStatus(h.op,plan.id);
+  assert.equal(view.delivery,'RECONCILIATION_REQUIRED');assert.equal(view.attempts,1);
+});
+
+test('3R.1 mutable signing trust withdrawn after publication commit withholds the bundle',async t=>{
+  await h.enroll();const plan=await h.plan();await plan.create();
+  const db=h.ctx.database,run=db.run.bind(db);let calls=0;
+  t.mock.method(db,'run',async (...args:Parameters<typeof db.run>)=>{
+    const result=await run(...args);
+    if(++calls===2) h.f.trust.get(h.f.global.entitlement)!.revoked=true;
+    return result;
+  });
+  assert.equal(await h.jobs.next(h.device),null);
+  const view=await h.jobs.deliveryStatus(h.op,plan.id);
+  assert.equal(view.delivery,'NEVER_DISPATCHED');assert.equal(view.receipt,null);
 });

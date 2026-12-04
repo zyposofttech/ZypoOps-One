@@ -1,0 +1,227 @@
+The files belonging to this database system will be owned by user "Jiten".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory D:/ZypoOps-One/.work/pg16-sn0jGj/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Calcutta
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\16^\bin^\pg^_ctl^" -D ^"D^:^\ZypoOps^-One^\^.work^\pg16^-sn0jGj^\data^" -l logfile start
+
+waiting for server to start.... done
+server started
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "postgres", schema "zop" at "127.0.0.1:60076"
+
+5 migrations found in prisma/migrations
+
+Applying migration `001_o0`
+Applying migration `002_runtime`
+Applying migration `003_central`
+Applying migration `004_central_hardening`
+Applying migration `005_configuration_consent`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 001_o0/
+    └─ migration.sql
+  └─ 002_runtime/
+    └─ migration.sql
+  └─ 003_central/
+    └─ migration.sql
+  └─ 004_central_hardening/
+    └─ migration.sql
+  └─ 005_configuration_consent/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "postgres", schema "zop" at "127.0.0.1:60076"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+Prisma schema loaded from .work\pg16-sn0jGj\legacy-schema\schema.prisma
+Datasource "db": PostgreSQL database "legacy", schema "zop" at "127.0.0.1:60076"
+
+3 migrations found in prisma/migrations
+
+Applying migration `001_o0`
+Applying migration `002_runtime`
+Applying migration `003_central`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 001_o0/
+    └─ migration.sql
+  └─ 002_runtime/
+    └─ migration.sql
+  └─ 003_central/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+PASS branched legacy lineage blocked upgrade and preserved both successors
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "legacy", schema "zop" at "127.0.0.1:60076"
+
+5 migrations found in prisma/migrations
+
+Applying migration `004_central_hardening`
+Applying migration `005_configuration_consent`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 004_central_hardening/
+    └─ migration.sql
+  └─ 005_configuration_consent/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "legacy", schema "zop" at "127.0.0.1:60076"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+PASS 003 to 004 upgrade preserved the historical null approval and predecessor link
+Prisma schema loaded from packages\database\schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to .\node_modules\.pnpm\@prisma+client@6.19.3_prism_1d040ab5215f59f0e27ddee7f0cf082e\node_modules\@prisma\client in 173ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Want to turn off tips and other hints? https://pris.ly/tip-4-nohints
+
+✔ migration identity differs from nonowner runtime with FORCE RLS (93.8724ms)
+✔ raw SQL without context fails closed on reads and writes (5.6888ms)
+✔ same-tenant other site and cross-tenant reads and writes (11.2573ms)
+✔ 120 concurrent Nest/Prisma transactions across a four-connection pool (164.2258ms)
+✔ foreign keys, idempotency, maker/checker, transitions and atomic single-use consumption (64.7941ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1066.4958
+✔ two customers, three sites and four installations retain scope through pooled operations (245.5756ms)
+▶ durable scoped management through the enrolled Go Agent and both product profiles
+  ✔ invalid HMAC, CSR, digest, installation, installer and nonce leave the claim unused (562.713ms)
+  ✔ expired bootstrap proof fails without consumption (1108.6662ms)
+  ✔ configuration staging binds a dual-signed technical grant and preserves the application gate (57.5132ms)
+  ✔ installation 1 zyposono-sim reconciles the original receipt after central restart and acknowledgement loss (3179.6564ms)
+  ✔ expired undelivered command retains its consumed grant (1770.6865ms)
+  ✔ expired entitlement reports management expiry and preserves the original execution evidence (31.9218ms)
+  ✔ unresolved site work blocks a separately authorised competing product before grant consumption (49.4006ms)
+  ✔ installation 2 mock-secondary reconciles the original receipt after central restart and acknowledgement loss (789.5675ms)
+  ✔ installation 3 zyposono-sim reconciles the original receipt after central restart and acknowledgement loss (854.119ms)
+  ✔ expired delivered command retains the site hold and has no inferred terminal receipt (1822.5991ms)
+  ✔ installation 4 mock-secondary reconciles the original receipt after central restart and acknowledgement loss (986.0727ms)
+✔ durable scoped management through the enrolled Go Agent and both product profiles (13375.511ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14365.3319
+✔ suspension commits before claim consumption and preserves the unused claim and identity tables (276.449ms)
+✔ suspension commits before job creation and preserves the grant and outbox (197.9019ms)
+✔ queued dispatch denies suspension and retains the consumed approval (220.3119ms)
+✔ queued dispatch denies exit and retains the consumed approval (228.0026ms)
+✔ queued dispatch denies site and retains the consumed approval (212.8913ms)
+✔ queued dispatch denies retirement and retains the consumed approval (315.6025ms)
+✔ queued dispatch denies expiredEntitlement and retains the consumed approval (210.4957ms)
+✔ queued dispatch denies futureEntitlement and retains the consumed approval (214.951ms)
+✔ queued dispatch denies entitlementSigner and retains the consumed approval (209.3839ms)
+✔ queued dispatch denies expiredConsent and retains the consumed approval (266.9079ms)
+✔ queued dispatch denies futureConsent and retains the consumed approval (286.4514ms)
+✔ queued dispatch denies revokedConsent and retains the consumed approval (297.1612ms)
+✔ queued dispatch denies changedConsent and retains the consumed approval (279.7162ms)
+✔ compatible revision permits dispatch and suspension preserves original reconciliation after reactivation (430.0289ms)
+✔ single replacement preserves historical scope and rejects new predecessor work (299.7217ms)
+✔ inactive site denies new claim and consumption (184.3286ms)
+✔ concurrent customer changes cannot reactivate an exited tenant (131.75ms)
+✔ configuration staging denies suspension before consuming consent (130.7556ms)
+✔ configuration staging denies site before consuming consent (134.1958ms)
+✔ configuration staging denies expiredConsent before consuming consent (141.9129ms)
+✔ configuration staging denies futureConsent before consuming consent (146.0969ms)
+✔ configuration staging denies revokedConsent before consuming consent (150.1052ms)
+✔ configuration staging denies changedConsent before consuming consent (175.2715ms)
+✔ configuration staging denies revokedGrant before consuming consent (167.8087ms)
+✔ configuration staging denies wrongPurpose before consuming consent (163.8615ms)
+✔ configuration staging denies wrongResource before consuming consent (154.0853ms)
+✔ configuration staging denies wrongDigest before consuming consent (163.5707ms)
+✔ concurrent configuration stages commit a single revision and roll back the losing grant (209.7633ms)
+✔ direct runtime configuration writes enforce approval and roll back failed insertion (215.4817ms)
+✔ direct runtime deployment grant consumption enforces scope, operation, target, window and revocation (513.6203ms)
+✔ AUX-01 requires durable dispatch, temporal order, supported stage, sequence and original identity (488.7912ms)
+✔ required component states, freshness and signer trust remain independent across telemetry updates (408.88ms)
+✔ historical deployment survives current health, trust, commercial, backup and site-hold blockers (1080.8311ms)
+✔ 3R.1 dispatch withholds bytes when the clock passes expiry during commit acknowledgement (273.899ms)
+✔ 3R.1 configuration final consent failure rolls back revision and consumption (129.5167ms)
+✔ 3R.1 dispatch expiry at PostgreSQL scope wait withholds first delivery (274.5535ms)
+✔ 3R.1 dispatch expiry at PostgreSQL site wait withholds first delivery (328.6498ms)
+✔ 3R.1 dispatch expiry at PostgreSQL insert wait withholds first delivery (333.8478ms)
+✔ 3R.1 dispatch expiry at PostgreSQL audit wait withholds first delivery (352.3808ms)
+✔ 3R.1 signer expires while stage is waiting for enrolled consent (275.1182ms)
+✔ 3R.1 overlapping slow polls have one owner and later retry preserves the bundle (1015.7133ms)
+✔ 3R.1 ordered health and agent projection first (344.1113ms)
+✔ 3R.1 ordered health and agent revocation first (274.407ms)
+✔ 3R.1 ordered onboarding and agent projection first (312.264ms)
+✔ 3R.1 ordered onboarding and agent revocation first (312.8178ms)
+✔ 3R.1 ordered dispatch and suspend writer first (281.9456ms)
+✔ 3R.1 ordered dispatch and suspend dispatch first (360.0526ms)
+✔ 3R.1 ordered dispatch and entitlement writer first (316.5589ms)
+✔ 3R.1 ordered dispatch and entitlement dispatch first (561.9381ms)
+✔ 3R.1 ordered dispatch and successor writer first (259.6483ms)
+✔ 3R.1 ordered dispatch and successor dispatch first (441.6ms)
+✔ 3R.1 ordered dispatch and certificate writer first (284.3011ms)
+✔ 3R.1 ordered dispatch and certificate dispatch first (409.7323ms)
+✔ 3R.1 ordered dispatch and backupSigner writer first (419.3409ms)
+✔ 3R.1 ordered dispatch and backupSigner dispatch first (357.5055ms)
+✔ 3R.1 receipt chronology binds publication, event, envelope and observation (434.3669ms)
+✔ 3R.1 central poll termination before-reservation (1180.4038ms)
+✔ 3R.1 central poll termination after-reservation (1430.5051ms)
+✔ 3R.1 central poll termination after-publication (1511.1046ms)
+✔ 3R.1 withdrawal restored between polls retains authority only when no poll observed loss (690.4994ms)
+✔ 3R.1 staging rolls back when enrolled consent expires while waiting for audit (1977.5128ms)
+✔ 3R.1 receipt settling a job between retry reservation and publication suppresses retry (691.6418ms)
+✔ 3R.1 configuration grant withdrawal with stage first (150.9491ms)
+✔ 3R.1 configuration grant withdrawal with withdrawal first (142.3388ms)
+✔ 3R.1 configuration consent withdrawal with stage first (127.4209ms)
+✔ 3R.1 configuration consent withdrawal with withdrawal first (133.045ms)
+✔ 3R.1 late configuration confirmation reports indeterminate committed staging (143.5186ms)
+✔ 3R.1 late retry publication withholds bytes and preserves the first possible delivery (706.0261ms)
+✔ 3R.1 exhausted reservation budget with a prior possible delivery requires reconciliation (337.2263ms)
+✔ 3R.1 mutable signing trust withdrawn after publication commit withholds the bundle (318.3131ms)
+ℹ tests 70
+ℹ suites 0
+ℹ pass 70
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27495.9089
+waiting for server to shut down.... done
+server stopped

@@ -33,6 +33,7 @@ function historicalSample(wire:string|null|undefined,p:Identity,agent:string,com
 // Both supported synthetic installations run an Agent, Helper and managed product.
 // The test profiles have no mandatory gateway. An observed gateway is shown separately.
 export async function componentHealth(ctx:SyntheticContext,tx:Tx,p:Identity,agent:string) {
+  await tx.$queryRaw`SELECT id FROM zop.site_agent WHERE id=${agent}::uuid FOR SHARE`;
   const identity=await tx.site_agent.findUniqueOrThrow({where:{id:agent},include:{installation:true}});
   const principal={...p,agent,installation:identity.installation_id};
   const valid=identity.status==='ENROLLED' && !(await authorityReason(()=>currentIdentity(ctx,tx,principal)));
@@ -91,9 +92,9 @@ export class EvidenceService {
   status(p:Identity,agent:string,product:string) {
     this.ctx.authorise(p,['operator']);uuid(agent);
     return this.ctx.database.run(p,async tx=>{
+      const reason=await authorityReason(()=>currentEntitlement(this.ctx,tx,p,product));
       const projection=await componentHealth(this.ctx,tx,p,agent);
       requireThat(projection.product===product,'PRODUCT_MISMATCH');
-      const reason=await authorityReason(()=>currentEntitlement(this.ctx,tx,p,product));
       const entitlement=reason==='ENTITLEMENT_EXPIRED'?'EXPIRED':reason==='ENTITLEMENT_NOT_EFFECTIVE'?'NOT_EFFECTIVE':reason?'UNKNOWN':'ASSIGNED';
       return {...projection,entitlement,clinicalAuthorisation:'NONE'};
     });

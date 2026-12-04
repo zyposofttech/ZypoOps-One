@@ -68,3 +68,15 @@ export async function currentIdentity(ctx:SyntheticContext,tx:Tx,p:Identity) {
   requireThat(valid,'IDENTITY_UNAVAILABLE');
   return +valid.not_after;
 }
+
+// The database clock and the central process share a trusted synthetic host.
+// Start the monotonic interval before the query, so query latency only
+// shortens the remaining window. Round up the DB timestamp precision loss.
+export async function authorityWindow(tx:Tx, deadline:number) {
+  const sampledAt=performance.now();
+  const [row]=await tx.$queryRaw<{observed:Date}[]>`SELECT clock_timestamp() AS observed`;
+  return {
+    deadline,observed:row.observed,
+    open:(until=deadline)=>Math.max(Date.now(),+row.observed+1+Math.ceil(performance.now()-sampledAt))<Math.min(deadline,until),
+  };
+}

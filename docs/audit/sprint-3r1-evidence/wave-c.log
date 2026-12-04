@@ -1,0 +1,21 @@
+✔ configuration staging denies suspension before consuming consent (221.9756ms)
+✔ configuration staging denies site before consuming consent (112.2322ms)
+✔ configuration staging denies expiredConsent before consuming consent (122.7702ms)
+✔ configuration staging denies futureConsent before consuming consent (114.2599ms)
+✔ configuration staging denies revokedConsent before consuming consent (113.7036ms)
+✔ configuration staging denies changedConsent before consuming consent (110.5119ms)
+✔ configuration staging denies revokedGrant before consuming consent (115.8265ms)
+✔ configuration staging denies wrongPurpose before consuming consent (107.6591ms)
+✔ configuration staging denies wrongResource before consuming consent (108.3354ms)
+✔ configuration staging denies wrongDigest before consuming consent (110.7175ms)
+✔ concurrent configuration stages commit a single revision and roll back the losing grant (155.2288ms)
+✔ direct runtime configuration writes enforce approval and roll back failed insertion (260.4189ms)
+✔ 3R.1 configuration final consent failure rolls back revision and consumption (105.7898ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4826.8957

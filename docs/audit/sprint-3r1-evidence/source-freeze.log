@@ -1,0 +1,9 @@
+packages/database/migrations/001_o0/migration.sql workspace clean-filter object matches canonical baseline blob True sha256 5454387fc7b2a956e634560c09c0c2811bdbc8e2265d8276ba4ae772e395d6f3
+packages/database/migrations/002_runtime/migration.sql workspace clean-filter object matches canonical baseline blob True sha256 6773ed43583254649512dcda6228524243030e38870b15824089c78c4154fdeb
+packages/database/migrations/003_central/migration.sql workspace clean-filter object matches canonical baseline blob True sha256 9f98f63b38895cd41a3a9748c039453fb1f8f0d41f126ab481ae92fb7f2ef89b
+packages/database/migrations/004_central_hardening/migration.sql workspace clean-filter object matches canonical baseline blob True sha256 8fb1b6dd09ee2559f741e0bc0a0c5ffe1fb57d340bcd403630f59d157416e3fb
+Generated binding matches baseline after LF normalization packages/management-contracts/generated/types.ts
+Generated binding matches baseline after LF normalization packages/management-contracts/types_generated.go
+Uncommitted runtime-only tree f268c2ce4276fda2db0d3747acebbdcaf0b148f6
+git diff --check HEAD f268c2ce4276fda2db0d3747acebbdcaf0b148f6 -- runtime paths: PASS
+Exact candidate commit unavailable. No commit or push.

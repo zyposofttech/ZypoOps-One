@@ -1,0 +1,6 @@
+Deterministic baseline design witnesses (synthetic ordered events, no vulnerable service execution).
+A/B logical clock ms: checked at 100, deadline 101, write 102, commit 103. Both pre-write checks succeed; no post-commit predicate in either baseline method.
+C logical elapsed ms: second poll entered at 0; serialized evaluation at 251 after first attempt. Existing retry predicate permits second result. Independent runtime failure separately retained.
+D source lock dependencies certificate -> signing key (projection), signing key -> certificate (revocation). Opposite edges form a cycle. Runtime deadlock not induced.
+E source path accepts terminal event after confirming attempt count without comparing event/send/observation. Runtime baseline invalid receipt not submitted.
+F actual Windows Git archive mismatch recorded in baseline.log.

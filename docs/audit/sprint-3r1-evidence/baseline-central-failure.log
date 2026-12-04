@@ -1,0 +1,212 @@
+The files belonging to this database system will be owned by user "Jiten".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory D:/ZypoOps-One/.work/ra-e1339b/src/.work/pg16-lLMZGF/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Asia/Calcutta
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Program^ Files^\PostgreSQL^\16^\bin^\pg^_ctl^" -D ^"D^:^\ZypoOps^-One^\^.work^\ra^-e1339b^\src^\^.work^\pg16^-lLMZGF^\data^" -l logfile start
+
+waiting for server to start.... done
+server started
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "postgres", schema "zop" at "127.0.0.1:56252"
+
+4 migrations found in prisma/migrations
+
+Applying migration `001_o0`
+Applying migration `002_runtime`
+Applying migration `003_central`
+Applying migration `004_central_hardening`
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 8.0.0-rc.36                 │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+The following migration(s) have been applied:
+
+migrations/
+  └─ 001_o0/
+    └─ migration.sql
+  └─ 002_runtime/
+    └─ migration.sql
+  └─ 003_central/
+    └─ migration.sql
+  └─ 004_central_hardening/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "postgres", schema "zop" at "127.0.0.1:56252"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+Prisma schema loaded from .work\pg16-lLMZGF\legacy-schema\schema.prisma
+Datasource "db": PostgreSQL database "legacy", schema "zop" at "127.0.0.1:56252"
+
+3 migrations found in prisma/migrations
+
+Applying migration `001_o0`
+Applying migration `002_runtime`
+Applying migration `003_central`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 001_o0/
+    └─ migration.sql
+  └─ 002_runtime/
+    └─ migration.sql
+  └─ 003_central/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+PASS branched legacy lineage blocked upgrade and preserved both successors
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "legacy", schema "zop" at "127.0.0.1:56252"
+
+4 migrations found in prisma/migrations
+
+Applying migration `004_central_hardening`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 004_central_hardening/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+Prisma schema loaded from packages\database\schema.prisma
+Datasource "db": PostgreSQL database "legacy", schema "zop" at "127.0.0.1:56252"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+PASS 003 to 004 upgrade preserved the historical null approval and predecessor link
+Prisma schema loaded from packages\database\schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to .\node_modules\.pnpm\@prisma+client@6.19.3_prism_1d040ab5215f59f0e27ddee7f0cf082e\node_modules\@prisma\client in 322ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+✔ migration identity differs from nonowner runtime with FORCE RLS (465.2392ms)
+✔ raw SQL without context fails closed on reads and writes (44.6808ms)
+✔ same-tenant other site and cross-tenant reads and writes (65.6667ms)
+✔ 120 concurrent Nest/Prisma transactions across a four-connection pool (692.4697ms)
+✔ foreign keys, idempotency, maker/checker, transitions and atomic single-use consumption (177.6915ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7136.3811
+✔ two customers, three sites and four installations retain scope through pooled operations (409.7149ms)
+▶ durable scoped management through the enrolled Go Agent and both product profiles
+  ✔ invalid HMAC, CSR, digest, installation, installer and nonce leave the claim unused (734.9038ms)
+  ✔ expired bootstrap proof fails without consumption (1137.0759ms)
+  ✔ configuration staging binds a dual-signed technical grant and preserves the application gate (119.5104ms)
+  ✖ installation 1 zyposono-sim reconciles the original receipt after central restart and acknowledgement loss (2487.2545ms)
+✖ durable scoped management through the enrolled Go Agent and both product profiles (6105.3837ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 4
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7767.2442
+
+✖ failing tests:
+
+test at tests\central\vertical.test.ts:139:15
+✖ installation 1 zyposono-sim reconciles the original receipt after central restart and acknowledgement loss (2487.2545ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(replies.filter(Boolean).length<=1)
+  
+      at runProduct (file:///D:/ZypoOps-One/.work/ra-e1339b/src/tests/central/pipe.ts:52:48)
+      at async TestContext.<anonymous> (file:///D:/ZypoOps-One/.work/ra-e1339b/src/tests/central/vertical.test.ts:140:20)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async TestContext.<anonymous> (file:///D:/ZypoOps-One/.work/ra-e1339b/src/tests/central/vertical.test.ts:139:7)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\central\vertical.test.ts:17:1
+✖ durable scoped management through the enrolled Go Agent and both product profiles (6105.3837ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'INCOMPLETE'
+  - 'VERIFIED_SYNTHETIC'
+  
+      at TestContext.<anonymous> (file:///D:/ZypoOps-One/.work/ra-e1339b/src/tests/central/vertical.test.ts:162:14)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'INCOMPLETE',
+    expected: 'VERIFIED_SYNTHETIC',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+2026-12-02 11:29:40.560 IST [35908] ERROR:  new row for relation "approval_grant" violates check constraint "approval_grant_check"
+2026-12-02 11:29:40.647 IST [36400] ERROR:  GRANT_UNAVAILABLE
+2026-12-02 11:29:40.657 IST [36400] ERROR:  JOB_TRANSITION
+2026-12-02 11:29:40.689 IST [36400] ERROR:  JOB_TRANSITION
+2026-12-02 11:29:51.277 IST [36224] ERROR:  duplicate key value violates unique constraint "site_agent_pkey"
+waiting for server to shut down..... done
+server stopped
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: C:\Program Files\nodejs\node.exe --test tests/central/*.test.ts
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at execFileSync (node:child_process:961:15)
+    at file:///D:/ZypoOps-One/.work/ra-e1339b/src/infrastructure/local-development/tenancy.mjs:65:2
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 2964,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v24.14.0

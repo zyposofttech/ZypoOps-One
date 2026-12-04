@@ -75,8 +75,8 @@ export class EnrolmentService {
       const cert=await tx.certificate_identity.findFirstOrThrow({where:{installation_id:agent.installation_id,revoked_at:null}});
       const changed=await tx.site_agent.updateMany({where:{id:agentId,status:'ENROLLED'},data:{status:'REVOKED'}});
       requireThat(changed.count===1,'IDENTITY_UNAVAILABLE');
-      await tx.site_signing_key.updateMany({where:{agent_id:agentId},data:{revoked_at:now}});
       await tx.certificate_identity.update({where:{id:cert.id},data:{revoked_at:now}});
+      await tx.site_signing_key.updateMany({where:{agent_id:agentId},data:{revoked_at:now}});
       await tx.revocation_record.create({data:{...scope(p),id:randomUUID(),certificate_id:cert.id,reason_code:'SYNTHETIC_REVOCATION',revoked_at:now,revocation_epoch:1n}});
       await audit(tx,p,'IDENTITY_REVOKED',agentId,cert.id);
     });

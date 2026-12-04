@@ -1,0 +1,22 @@
+✔ 3R.1 ordered health and agent projection first (360.0362ms)
+✔ 3R.1 ordered health and agent revocation first (239.8835ms)
+✔ 3R.1 ordered onboarding and agent projection first (334.3237ms)
+✔ 3R.1 ordered onboarding and agent revocation first (209.3965ms)
+✔ 3R.1 ordered dispatch and suspend writer first (200.4032ms)
+✔ 3R.1 ordered dispatch and suspend dispatch first (216.0047ms)
+✔ 3R.1 ordered dispatch and entitlement writer first (227.6415ms)
+✔ 3R.1 ordered dispatch and entitlement dispatch first (249.2366ms)
+✔ 3R.1 ordered dispatch and successor writer first (209.3322ms)
+✔ 3R.1 ordered dispatch and successor dispatch first (209.9883ms)
+✔ 3R.1 ordered dispatch and certificate writer first (207.5791ms)
+✔ 3R.1 ordered dispatch and certificate dispatch first (250.6522ms)
+✔ 3R.1 ordered dispatch and backupSigner writer first (201.7979ms)
+✔ 3R.1 ordered dispatch and backupSigner dispatch first (240.8909ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4098.6219

@@ -1,2 +1,8 @@
+O1-Sprint-2-Independent-Audit.md -text
+O1-Sprint-2R-Independent-Acceptance.md -text
 O1-Sprint-3-Independent-Audit.md -text
+O1-Sprint-3R-Independent-Reaudit.html -text
+sprint-2r-evidence/*.log -text
+sprint-3-evidence/*.log -text
 sprint-3r-evidence/*.log -text
+sprint-3r1-evidence/*.log -text

@@ -1,4 +1,4 @@
-import {killAtReceipt} from './receipt-cut.ts';
+import {killAtCentralBoundary} from './receipt-cut.ts';
 import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
@@ -72,9 +72,9 @@ export async function runProduct(f:F,site:F['installs'][number],plan:string,arti
         if(receipts===0 && site===f.installs[0]) {
           const caller=current().get(SyntheticContext).authenticate(site.maker.token);
           const data={token:site.device.token,identity:site.device.identity,kid:site.keys.receipt,publicPem:String(f.trust.get(site.keys.receipt)!.publicKey.export({type:'spki',format:'pem'})),wire};
-          await killAtReceipt({...data,cut:'before'});
+          await killAtCentralBoundary({...data,cut:'before'});
           assert.equal((await jobs.deliveryStatus(caller,plan)).receipt,null);
-          await killAtReceipt({...data,cut:'after'});
+          await killAtCentralBoundary({...data,cut:'after'});
           assert.equal((await jobs.deliveryStatus(caller,plan)).receipt,wire);
         }
         await jobs.receipt(p,wire);receipts++;

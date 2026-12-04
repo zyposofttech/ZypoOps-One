@@ -1,0 +1,26 @@
+✔ 3R.1 dispatch withholds bytes when the clock passes expiry during commit acknowledgement (304.4758ms)
+✔ 3R.1 configuration final consent failure rolls back revision and consumption (101.5208ms)
+✔ 3R.1 overlapping slow polls have one owner and later retry preserves the bundle (856.4221ms)
+✔ 3R.1 ordered health and agent projection first (209.7284ms)
+✔ 3R.1 ordered health and agent revocation first (187.3074ms)
+✔ 3R.1 ordered onboarding and agent projection first (215.0369ms)
+✔ 3R.1 ordered onboarding and agent revocation first (212.0685ms)
+✔ 3R.1 ordered dispatch and suspend writer first (187.7257ms)
+✔ 3R.1 ordered dispatch and suspend dispatch first (237.653ms)
+✔ 3R.1 ordered dispatch and entitlement writer first (213.2223ms)
+✔ 3R.1 ordered dispatch and entitlement dispatch first (236.3498ms)
+✔ 3R.1 ordered dispatch and successor writer first (208.9437ms)
+✔ 3R.1 ordered dispatch and successor dispatch first (203.5778ms)
+✔ 3R.1 ordered dispatch and certificate writer first (200.8314ms)
+✔ 3R.1 ordered dispatch and certificate dispatch first (255.5705ms)
+✔ 3R.1 ordered dispatch and backupSigner writer first (198.615ms)
+✔ 3R.1 ordered dispatch and backupSigner dispatch first (211.7998ms)
+✔ 3R.1 receipt chronology binds publication, event, envelope and observation (280.5252ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5229.1062

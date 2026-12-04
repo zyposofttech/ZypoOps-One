@@ -1,0 +1,39 @@
+=== RUN   TestContainment
+=== RUN   TestContainment/unsigned_job
+=== RUN   TestContainment/signed_job_with_wrong_purpose
+=== RUN   TestContainment/tampered_manifest
+=== RUN   TestContainment/wrong_site
+=== RUN   TestContainment/missing_backup
+=== RUN   TestContainment/tampered_signed_job
+=== RUN   TestContainment/unsigned_manifest
+=== RUN   TestContainment/wrong_purpose
+=== RUN   TestContainment/missing_consent
+=== RUN   TestContainment/target_mismatch
+=== RUN   TestContainment/unapproved_operation
+--- PASS: TestContainment (0.84s)
+    --- PASS: TestContainment/unsigned_job (0.04s)
+    --- PASS: TestContainment/signed_job_with_wrong_purpose (0.05s)
+    --- PASS: TestContainment/tampered_manifest (0.04s)
+    --- PASS: TestContainment/wrong_site (0.04s)
+    --- PASS: TestContainment/missing_backup (0.05s)
+    --- PASS: TestContainment/tampered_signed_job (0.04s)
+    --- PASS: TestContainment/unsigned_manifest (0.04s)
+    --- PASS: TestContainment/wrong_purpose (0.04s)
+    --- PASS: TestContainment/missing_consent (0.04s)
+    --- PASS: TestContainment/target_mismatch (0.04s)
+    --- PASS: TestContainment/unapproved_operation (0.04s)
+=== RUN   TestUnapprovedArtifactAndLock
+=== RUN   TestUnapprovedArtifactAndLock/artifact
+=== RUN   TestUnapprovedArtifactAndLock/clinical_lock
+--- PASS: TestUnapprovedArtifactAndLock (0.15s)
+    --- PASS: TestUnapprovedArtifactAndLock/artifact (0.08s)
+    --- PASS: TestUnapprovedArtifactAndLock/clinical_lock (0.07s)
+=== RUN   TestKernelSocketPeer
+=== RUN   TestKernelSocketPeer/allowed
+=== RUN   TestKernelSocketPeer/wrong_UID
+=== RUN   TestKernelSocketPeer/wrong_GID
+--- PASS: TestKernelSocketPeer (0.18s)
+    --- PASS: TestKernelSocketPeer/allowed (0.09s)
+    --- PASS: TestKernelSocketPeer/wrong_UID (0.04s)
+    --- PASS: TestKernelSocketPeer/wrong_GID (0.05s)
+PASS

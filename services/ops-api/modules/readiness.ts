@@ -1,4 +1,4 @@
-import {currentGrant,requireLifecycle} from './authority.ts';
+import {authorityWindow,currentGrant,requireLifecycle} from './authority.ts';
 import {randomUUID} from 'node:crypto';
 import {verifyMessage} from '../../../packages/signing-ts/index.ts';
 import {SyntheticContext, audit, canon, exact, hash, requireThat, scope, uuid, type Identity} from './context.ts';
@@ -26,11 +26,11 @@ export class ReadinessService {
       return {id:row.id,ready:row.ready,blockers,warnings};
     });
   }
-  stage(p:Identity,expected:number,settings:{pollSeconds:number;profile:string;secretRef:string},approvalId:string) {
+  async stage(p:Identity,expected:number,settings:{pollSeconds:number;profile:string;secretRef:string},approvalId:string) {
     this.ctx.authorise(p,['operator']);uuid(approvalId);
     exact(settings,['pollSeconds','profile','secretRef']);
     requireThat(Number.isSafeInteger(expected)&&expected>=0 && Number.isInteger(settings.pollSeconds)&&settings.pollSeconds>=15&&settings.pollSeconds<=3600 && ['LAN','INTERMITTENT'].includes(settings.profile) && /^synthetic-ref:[a-z][a-z0-9-]{0,40}$/.test(settings.secretRef),'CONFIG_SCHEMA');
-    return this.ctx.database.run(p,async tx=>{
+    const staged=await this.ctx.database.run(p,async tx=>{
       const raw=canon(settings),digest=hash(raw);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${p.siteId},5))`;
       await requireLifecycle(tx,p);
@@ -41,7 +41,13 @@ export class ReadinessService {
       requireThat(grant.validUntil>Date.now(),'AUTHORITY_EXPIRED');
       const row=await tx.site_configuration_revision.create({data:{...scope(p),id:randomUUID(),revision_no:expected+1,config_sha256:digest,settings_wire:raw,approval_id:approvalId}});
       await audit(tx,p,'CONFIG_STAGED',row.id,approvalId);
-      return {revision:expected+1,digest,changed:Object.keys(settings).filter(k=>prev[k]!==settings[k as keyof typeof settings]),status:'STAGED',apply:'JOINT_LOCAL01_APPROVAL_REQUIRED'};
+      const window=await authorityWindow(tx,grant.validUntil);
+      requireThat(window.open(),'AUTHORITY_EXPIRED');
+      return {window,revision:expected+1,digest,changed:Object.keys(settings).filter(k=>prev[k]!==settings[k as keyof typeof settings]),apply:'JOINT_LOCAL01_APPROVAL_REQUIRED'};
     });
+    const {window,...revision}=staged;
+    // The grant and revision committed atomically. A late confirmation is an
+    // indeterminate stage, never a rejected transaction or a permission to apply.
+    return {...revision,status:window.open()?'STAGED':'STAGED_TIME_UNCONFIRMED'};
   }
 }

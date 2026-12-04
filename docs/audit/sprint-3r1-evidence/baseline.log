@@ -1,0 +1,18 @@
+475d04e394d22d5eb4052426aa2b4cb9b2744163 f7ac78a78cd1edfa7962d4718fa9bc18d91bf6a8
+f7ac78a78cd1edfa7962d4718fa9bc18d91bf6a8 92b3b4059dc96ea4ec78222d6774f4ad16873c23
+92b3b4059dc96ea4ec78222d6774f4ad16873c23 713e9240638d4fe484ff539bb2b1dc0e0ec885a5
+
+Working tree clean before archive; source 4b2eea66bd17722ee6ce15b6a9a5e3b0e93cb95249bf29b42b49623f253e819e
+sprint-2r: 42 canonical and checkout verified; fresh Windows autocrlf archive 17/42
+sprint-3: 30 canonical and checkout verified; fresh Windows autocrlf archive 9/30
+sprint-3r: 33 canonical and checkout verified; fresh Windows autocrlf archive 33/33
+O1-Sprint-2-Independent-Audit.md b0e5d99bc3c6d7d26b01065e2be2d192795ba4727bbb36be321352a986eb2df6
+O1-Sprint-2R-Independent-Acceptance.md bb92034aaae3a229fb9cc8fd9b628ff0a6e79178d029ec9bec55208ca03d3e57
+O1-Sprint-3-Independent-Audit.md d02c1987bb0510e3a5d30bfeb7acd806e7cb6946f83bfa2bc562541c360e81db
+O1-Sprint-3R-Independent-Reaudit.html 28bc26dbcac5dff48ffe976bf9847fddfc91d1fa0bf79392794b8d5bf319a018
+packages/database/migrations/001_o0/migration.sql canonical SHA256 5454387fc7b2a956e634560c09c0c2811bdbc8e2265d8276ba4ae772e395d6f3
+packages/database/migrations/002_runtime/migration.sql canonical SHA256 6773ed43583254649512dcda6228524243030e38870b15824089c78c4154fdeb
+packages/database/migrations/003_central/migration.sql canonical SHA256 9f98f63b38895cd41a3a9748c039453fb1f8f0d41f126ab481ae92fb7f2ef89b
+packages/database/migrations/004_central_hardening/migration.sql canonical SHA256 8fb1b6dd09ee2559f741e0bc0a0c5ffe1fb57d340bcd403630f59d157416e3fb
+Existing original independent PG16 failure preserved byte-for-byte. Two concurrent polls returned non-null values at pipe.ts:52.
+Source witnesses: jobs.ts:75-85,111 checks time before insert/audit/commit. readiness.ts:41-44 checks signer before insert/audit. evidence.ts:38,49 locks certificate before signing key; enrolment.ts:78-79 takes reverse order. jobs.ts:160-164 persists event_at after an attempt without ordering event/send/observation.

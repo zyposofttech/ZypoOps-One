@@ -76,13 +76,13 @@ export class SyntheticContext {
   onModuleDestroy() { return this.provision.close(); }
 }
 export const scope = (p: Identity) => ({tenant_id:p.tenantId,site_id:p.siteId});
-export async function audit(tx:Tx,p:Identity,action:string,resource:string,correlation:string,outcome='OK',reason='NONE') {
+export async function audit(tx:Tx,p:Identity,action:string,resource:string,correlation:string,outcome='OK',reason='NONE',observed?:Date) {
   // A transaction-level advisory lock serializes the per-site chain under pooled writers.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${p.siteId},1))`;
   const prior = await tx.operational_audit_event.findFirst({where:scope(p),orderBy:{event_seq:'desc'}});
   const previous = prior?.event_sha256 ?? '0'.repeat(64);
   const seq = (prior?.event_seq ?? 0n) + 1n;
-  const now = new Date();
+  const now = observed ?? new Date();
   const entry = {id:randomUUID(),...scope(p),event_code:action,actor_subject:p.actor,resource_id:resource,correlation_id:correlation,outcome,reason_code:reason,created_at:now};
   const digest = hash(canon({...entry,created_at:now.toISOString(),event_seq:seq.toString(),previous_chain_sha256:previous}));
   await tx.operational_audit_event.create({data:{...entry,event_seq:seq,previous_chain_sha256:previous,event_sha256:digest}});
