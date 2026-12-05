@@ -14,7 +14,10 @@
     "test:interop": "node --test tests/cryptography/*.test.ts",
     "test:central": "node infrastructure/local-development/tenancy.mjs",
     "test:tenancy": "node --test tests/tenancy/*.test.ts",
-    "db:generate": "prisma generate --schema packages/database/schema.prisma"
+    "db:generate": "prisma generate --schema packages/database/schema.prisma",
+    "db:migrate:dev": "prisma migrate deploy --schema packages/database/schema.prisma",
+    "ops:dev": "node services/ops-api/http/server.ts",
+    "ops:provision-operator": "node infrastructure/local-development/provision-first-operator.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.1.17",

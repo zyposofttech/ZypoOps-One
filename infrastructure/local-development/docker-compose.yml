@@ -1,0 +1,73 @@
+# ZypoOps One — Isolated Local Development Infrastructure (Batch 2)
+#
+# Services:
+#   - postgres-ops (127.0.0.1:5432): ZypoOps operations database (PostgreSQL 16)
+#   - postgres-keycloak (internal): Dedicated Keycloak persistence (separate from ops DB)
+#   - keycloak (127.0.0.1:8080): Isolated local OIDC IdP (pinned Keycloak 26.0.7)
+#
+# Usage:
+#   Copy .env.dev.example to .env.dev and supply local dev passwords before starting:
+#   docker compose --env-file .env.dev -f infrastructure/local-development/docker-compose.yml up -d
+
+services:
+  postgres-ops:
+    image: postgres:16.6-alpine
+    container_name: zypoops-postgres-ops
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zypoops_dev
+      POSTGRES_USER: zop_admin
+      POSTGRES_PASSWORD: ${ZOP_DB_ADMIN_PASSWORD:?Set ZOP_DB_ADMIN_PASSWORD in .env.dev}
+    ports:
+      - "127.0.0.1:5439:5432"
+    volumes:
+      - zypoops_ops_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zop_admin -d zypoops_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  postgres-keycloak:
+    image: postgres:16.6-alpine
+    container_name: zypoops-postgres-keycloak
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?Set KC_DB_PASSWORD in .env.dev}
+    volumes:
+      - zypoops_kc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: zypoops-keycloak-dev
+    restart: unless-stopped
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8080
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?Set KC_DB_PASSWORD in .env.dev}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:-kc-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?Set KC_ADMIN_PASSWORD in .env.dev}
+      KC_HOSTNAME: http://127.0.0.1:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./keycloak/zypoops-dev-realm.json:/opt/keycloak/data/import/zypoops-dev-realm.json:ro
+
+volumes:
+  zypoops_ops_pgdata:
+  zypoops_kc_pgdata:

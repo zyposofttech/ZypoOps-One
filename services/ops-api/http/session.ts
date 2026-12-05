@@ -1,0 +1,272 @@
+/**
+ * PostgreSQL-backed operator session store and server-side RBAC resolver.
+ *
+ * Security rules:
+ * - 8-hour absolute session lifetime; 30-minute sliding idle timeout.
+ * - Opaque session token stored as SHA-256 hash in zop.operator_session.
+ * - Verifies operator account status === 'ACTIVE' on every request.
+ * - Resolves roles and explicit tenant/site assignments server-side from
+ *   zop.operator_account and zop.operator_role. Never trusts browser claims.
+ */
+
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { PrismaClient } from '@prisma/client';
+
+export const SESSION_COOKIE_NAME = 'zypoops_session';
+export const ABSOLUTE_SESSION_MS = 8 * 60 * 60 * 1000; // 8 hours
+export const IDLE_SESSION_MS = 30 * 60 * 1000; // 30 minutes
+
+export type OperatorRoleCode =
+  | 'operations_admin'
+  | 'provisioner'
+  | 'operator'
+  | 'readonly_auditor';
+
+export interface VerifiedOperatorContext {
+  readonly sessionId: string;
+  readonly operatorId: string;
+  readonly issuer: string;
+  readonly subject: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly initials: string;
+  readonly roles: readonly OperatorRoleCode[];
+  readonly permissions: readonly string[];
+  readonly authorizedTenants: readonly string[];
+  readonly authorizedSites: readonly { tenantId: string; siteId: string | null }[];
+  readonly expiresAt: string;
+}
+
+const ROLE_PERMS: Record<OperatorRoleCode, readonly string[]> = {
+  operations_admin: [
+    'fleet:read',
+    'customers:read',
+    'customers:register',
+    'customers:manage',
+    'sites:read',
+    'sites:manage',
+    'installations:read',
+    'installations:manage',
+    'deployments:read',
+    'alerts:read',
+    'activity:read',
+    'audit:read',
+    'operators:read',
+    'operators:manage',
+  ],
+  provisioner: [
+    'fleet:read',
+    'customers:read',
+    'customers:register',
+    'customers:manage',
+    'sites:read',
+    'sites:manage',
+    'installations:read',
+    'installations:manage',
+    'deployments:read',
+    'alerts:read',
+    'activity:read',
+    'audit:read',
+  ],
+  operator: [
+    'fleet:read',
+    'customers:read',
+    'sites:read',
+    'installations:read',
+    'deployments:read',
+    'alerts:read',
+    'activity:read',
+    'audit:read',
+  ],
+  readonly_auditor: [
+    'fleet:read',
+    'customers:read',
+    'sites:read',
+    'installations:read',
+    'activity:read',
+    'audit:read',
+  ],
+};
+
+function hashToken(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex');
+}
+
+function toInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'OP';
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+}
+
+export async function createOperatorSession(
+  prisma: PrismaClient,
+  issuer: string,
+  subject: string,
+): Promise<{ rawToken: string; expiresAt: Date }> {
+  const rows = await prisma.$queryRaw<
+    Array<{ id: string; status: string }>
+  >`
+    SELECT id::text AS id, status
+    FROM zop.operator_account
+    WHERE issuer = ${issuer} AND subject = ${subject}
+    LIMIT 1
+  `;
+
+  const account = rows[0];
+  if (!account || account.status !== 'ACTIVE') {
+    throw new Error('OPERATOR_ACCOUNT_INACTIVE');
+  }
+
+  const rawToken = randomBytes(32).toString('base64url');
+  const tokenHash = hashToken(rawToken);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ABSOLUTE_SESSION_MS);
+  const idleExpiresAt = new Date(now.getTime() + IDLE_SESSION_MS);
+  const sessionId = randomUUID();
+
+  await prisma.$executeRaw`
+    INSERT INTO zop.operator_session
+      (id, operator_id, token_hash, issued_at, last_activity_at, expires_at, idle_expires_at)
+    VALUES
+      (${sessionId}::uuid, ${account.id}::uuid, ${tokenHash}, ${now}, ${now}, ${expiresAt}, ${idleExpiresAt})
+  `;
+
+  return { rawToken, expiresAt };
+}
+
+export async function verifyOperatorSession(
+  prisma: PrismaClient,
+  rawToken: string | undefined,
+): Promise<{ ok: true; context: VerifiedOperatorContext } | { ok: false; reason: 'missing' | 'invalid' | 'expired' }> {
+  if (!rawToken) {
+    return { ok: false, reason: 'missing' };
+  }
+
+  const tokenHash = hashToken(rawToken);
+  const rows = await prisma.$queryRaw<
+    Array<{
+      session_id: string;
+      operator_id: string;
+      issuer: string;
+      subject: string;
+      email: string;
+      display_name: string;
+      status: string;
+      global_role: string | null;
+      expires_at: Date;
+      idle_expires_at: Date;
+      revoked_at: Date | null;
+    }>
+  >`
+    SELECT
+      s.id::text AS session_id,
+      a.id::text AS operator_id,
+      a.issuer,
+      a.subject,
+      a.email,
+      a.display_name,
+      a.status,
+      a.global_role,
+      s.expires_at,
+      s.idle_expires_at,
+      s.revoked_at
+    FROM zop.operator_session s
+    JOIN zop.operator_account a ON a.id = s.operator_id
+    WHERE s.token_hash = ${tokenHash}
+    LIMIT 1
+  `;
+
+  const row = rows[0];
+  if (!row) {
+    return { ok: false, reason: 'invalid' };
+  }
+  const now = new Date();
+  if (row.revoked_at || row.status !== 'ACTIVE') {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (row.expires_at <= now || row.idle_expires_at <= now) {
+    return { ok: false, reason: 'expired' };
+  }
+
+  // Slide idle window within the 8-hour absolute ceiling
+  const nextIdle = new Date(
+    Math.min(row.expires_at.getTime(), now.getTime() + IDLE_SESSION_MS),
+  );
+  await prisma.$executeRaw`
+    UPDATE zop.operator_session
+    SET last_activity_at = ${now}, idle_expires_at = ${nextIdle}
+    WHERE id = ${row.session_id}::uuid
+  `;
+
+  const roleRows = await prisma.$queryRaw<
+    Array<{
+      tenant_id: string;
+      role_code: string;
+      scope_site_id: string | null;
+    }>
+  >`
+    SELECT tenant_id::text AS tenant_id, role_code, scope_site_id::text AS scope_site_id
+    FROM zop.operator_role
+    WHERE operator_subject = ${row.subject}
+      AND (valid_until IS NULL OR valid_until > now())
+  `;
+
+  const roleSet = new Set<OperatorRoleCode>();
+  if (row.global_role && row.global_role in ROLE_PERMS) {
+    roleSet.add(row.global_role as OperatorRoleCode);
+  }
+  for (const r of roleRows) {
+    if (r.role_code in ROLE_PERMS) {
+      roleSet.add(r.role_code as OperatorRoleCode);
+    }
+  }
+
+  const roles = [...roleSet];
+  const permSet = new Set<string>();
+  for (const role of roles) {
+    for (const p of ROLE_PERMS[role]) {
+      permSet.add(p);
+    }
+  }
+
+  const authorizedTenants = [...new Set(roleRows.map((r) => r.tenant_id))];
+  const authorizedSites = roleRows.map((r) => ({
+    tenantId: r.tenant_id,
+    siteId: r.scope_site_id,
+  }));
+
+  return {
+    ok: true,
+    context: {
+      sessionId: row.session_id,
+      operatorId: row.operator_id,
+      issuer: row.issuer,
+      subject: row.subject,
+      email: row.email,
+      displayName: row.display_name,
+      initials: toInitials(row.display_name),
+      roles,
+      permissions: [...permSet],
+      authorizedTenants,
+      authorizedSites,
+      expiresAt: row.expires_at.toISOString(),
+    },
+  };
+}
+
+export async function revokeSessionByToken(
+  prisma: PrismaClient,
+  rawToken: string | undefined,
+  reason = 'OPERATOR_LOGOUT',
+): Promise<void> {
+  if (!rawToken) return;
+  const tokenHash = hashToken(rawToken);
+  await prisma.$executeRaw`
+    UPDATE zop.operator_session
+    SET revoked_at = now(), revocation_reason = ${reason}
+    WHERE token_hash = ${tokenHash} AND revoked_at IS NULL
+  `;
+}
