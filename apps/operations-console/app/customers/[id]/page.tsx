@@ -1,4 +1,5 @@
-import { CustomerDetail } from '../../../components/customer';
+import { CustomerDetail } from '../../../features/customers/customer-detail';
+
 export default async function CustomerPage({
   params,
 }: {

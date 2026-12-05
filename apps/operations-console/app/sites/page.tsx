@@ -1,4 +1,5 @@
-import { Directory } from '../../components/directory';
-export default function Sites() {
-  return <Directory kind="Sites" />;
+import { SiteDirectory } from '../../features/sites/site-directory';
+
+export default function SitesPage() {
+  return <SiteDirectory />;
 }

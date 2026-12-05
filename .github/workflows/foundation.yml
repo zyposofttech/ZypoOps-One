@@ -43,3 +43,27 @@ jobs:
           path: .work/ci-evidence/
           include-hidden-files: true
           retention-days: 14
+
+  operations-console:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install root tooling and frontend dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/operations-console install --frozen-lockfile
+      - name: Frontend lint
+        run: pnpm --dir apps/operations-console lint
+      - name: Frontend type checking
+        run: pnpm --dir apps/operations-console typecheck
+      - name: Frontend production build
+        run: pnpm --dir apps/operations-console build
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/operations-console exec playwright install --with-deps chromium
+      - name: Frontend browser tests
+        run: pnpm --dir apps/operations-console test

@@ -1,6 +1,6 @@
 {
   "name": "zypoops-operations-console",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@10.32.1",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3410",
     "typecheck": "tsc --noEmit",
-    "lint": "node ../../node_modules/eslint/bin/eslint.js app components lib tests",
+    "lint": "node ../../node_modules/eslint/bin/eslint.js app auth components config contracts data features lib tests",
     "test": "playwright test"
   },
   "dependencies": {

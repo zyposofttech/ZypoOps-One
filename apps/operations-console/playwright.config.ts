@@ -13,5 +13,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:3410',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: {
+      NEXT_PUBLIC_ZYPOOPS_DATA_SOURCE: 'dev-fixture',
+    },
   },
 });

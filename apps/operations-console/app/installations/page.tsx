@@ -1,15 +1,12 @@
-import { Directory } from '../../components/directory';
-export default async function Inventory({
+import { InstallationInventory } from '../../features/installations/installation-inventory';
+
+export default async function InventoryPage({
   searchParams,
 }: {
   searchParams: Promise<{ filter?: string }>;
 }) {
   const { filter } = await searchParams;
   return (
-    <Directory
-      key={filter ?? 'all'}
-      kind="Installations"
-      initialFilter={filter}
-    />
+    <InstallationInventory key={filter ?? 'all'} initialFilter={filter} />
   );
 }

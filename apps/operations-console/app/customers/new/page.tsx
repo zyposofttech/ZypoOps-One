@@ -1,1 +1,5 @@
-export { OnboardCustomer as default } from '../../../components/customer';
+import { CustomerOnboarding } from '../../../features/customers/customer-onboarding';
+
+export default function NewCustomerPage() {
+  return <CustomerOnboarding />;
+}

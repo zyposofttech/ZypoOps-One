@@ -1370,3 +1370,333 @@ dialog header {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   Wave B — Zyposoft Design System Tokens & Standardised Component Primitives
+   ========================================================================== */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-sm: 0 2px 8px rgba(7, 28, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(7, 28, 42, 0.12);
+  --shadow-lg: 0 16px 60px rgba(7, 28, 42, 0.2);
+  --font-sans: 'Inter Variable', Inter, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+}
+
+.button.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.button.ghost:hover {
+  background: var(--soft);
+}
+.button.danger {
+  background: var(--red-fg);
+  color: #fff;
+  border-color: var(--red-fg);
+}
+.button.btn-sm {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.button.btn-lg {
+  min-height: 42px;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+
+.form-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 7px;
+}
+.form-label-row label {
+  margin-bottom: 0;
+}
+.required-mark {
+  color: var(--red-fg);
+  margin-left: 3px;
+}
+.field-error-inline {
+  font-size: 11px;
+  font-weight: 560;
+  color: var(--red-fg);
+}
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--sub);
+}
+.ds-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.ds-checkbox input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.ds-checkbox strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 590;
+}
+.ds-checkbox small {
+  display: block;
+  color: var(--sub);
+}
+
+.panel-pad {
+  padding: var(--space-5);
+}
+.error-state > svg {
+  color: var(--red-fg);
+}
+.error-code {
+  color: var(--sub);
+  margin-top: 2px;
+}
+.error-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.form-banner-error {
+  margin: 0 20px 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--red-bg);
+  color: var(--red-fg);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+}
+.form-banner-error strong,
+.form-banner-error small {
+  display: block;
+}
+
+.ds-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--line);
+  padding: 0 var(--space-5);
+}
+.ds-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.ds-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.confirm-body {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: var(--space-5);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.tooltip-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 30;
+}
+.tooltip-wrap:hover .tooltip-bubble,
+.tooltip-wrap:focus-within .tooltip-bubble {
+  opacity: 1;
+}
+
+.dropdown-wrap {
+  position: relative;
+  display: inline-block;
+}
+.dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 180px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 4px;
+  z-index: 25;
+}
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--ink);
+}
+.dropdown-item:hover {
+  background: var(--soft);
+}
+.dropdown-item.destructive {
+  color: var(--red-fg);
+}
+
+.toast-region {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 40;
+  max-width: 360px;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+}
+.toast-error {
+  border-left-color: var(--red-fg);
+}
+.toast-warning {
+  border-left-color: var(--amber-fg);
+}
+.toast strong {
+  display: block;
+  font-weight: 620;
+}
+.toast p {
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   Wave E — Focused Editorial Login UI & State Screens
+   ========================================================================== */
+.auth-stage {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 15%, var(--tint) 0%, transparent 45%),
+    var(--canvas);
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 28px 28px 24px;
+  box-shadow: var(--shadow-sm);
+}
+.auth-brand {
+  margin-bottom: 20px;
+}
+.auth-brand .brand {
+  height: auto;
+  padding: 0;
+  border-bottom: 0;
+}
+.auth-header h1 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+}
+.auth-header p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.auth-form {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.auth-submit {
+  width: 100%;
+}
+.auth-notice {
+  margin-top: 16px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--tint);
+  color: var(--ink);
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12px;
+}
+.auth-notice svg {
+  color: var(--accent);
+  margin-top: 2px;
+}
+.auth-boundary {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+  font-size: 11px;
+  color: var(--sub);
+}
+.auth-preview-action {
+  margin-top: 14px;
+}
+.state-panel {
+  max-width: 640px;
+  margin: 32px auto;
+}

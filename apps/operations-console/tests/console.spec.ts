@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   alerts,
   expiring,
@@ -9,16 +9,8 @@ import {
   online,
   sites,
 } from '../lib/fleet';
+import { captureScreenshot, getLocalStorageKeys } from './test-utils';
 
-async function screenshot(page: Page, name: string) {
-  if (!process.env.CONSOLE_SCREENSHOTS) return;
-  await page.evaluate(() => document.fonts.ready.then(() => true));
-  await page.screenshot({
-    path: 'screenshots/' + name + '.png',
-    animations: 'disabled',
-    fullPage: true,
-  });
-}
 test('dashboard totals, connectivity history and alert drill-down agree with inventory', async ({
   page,
 }) => {
@@ -38,13 +30,15 @@ test('dashboard totals, connectivity history and alert drill-down agree with inv
   await expect(
     page.getByRole('img', { name: /Online installation count/ }),
   ).toHaveAccessibleName(new RegExp('ending at ' + online));
-  await screenshot(page, 'overview');
+  await captureScreenshot(page, 'overview');
+
   await page.getByRole('button', { name: '7d', exact: true }).click();
   await expect(page.getByRole('button', { name: '7d' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await expect(page.getByRole('img', { name: /last 7d/ })).toBeVisible();
+
   for (const alert of alerts) {
     await page
       .locator('.alert-list')
@@ -58,84 +52,96 @@ test('dashboard totals, connectivity history and alert drill-down agree with inv
     );
     await page.goBack();
   }
+
   await expect(page.locator('.connection-values strong')).toHaveText([
     String(online),
     String(offline.length),
   ]);
+
   await page.getByRole('button', { name: 'Switch to dark theme' }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await screenshot(page, 'overview-dark');
+  await captureScreenshot(page, 'overview-dark');
   expect(errors).toEqual([]);
 });
+
 test('directory components filter, sort, paginate and recover from an empty search', async ({
   page,
 }) => {
   await page.goto('/customers');
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(11);
-  await screenshot(page, 'customers');
+  await captureScreenshot(page, 'customers');
+
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(
     page.getByRole('main').getByText('11–20 of 24 customers', { exact: true }),
   ).toBeVisible();
+
   await page.getByLabel('Filter customers').selectOption('Onboarding');
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(3);
+
   await page.getByLabel('Sort records').selectOption('desc');
   await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText(
     'Willow Arc',
   );
+
   await page.getByLabel('Search customers').fill('missing-record');
   await expect(
     page.getByRole('heading', { name: 'No matching customers' }),
   ).toBeVisible();
+
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await page.getByRole('link', { name: /Aster Vale Diagnostics/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Organisation details' }),
   ).toBeVisible();
+
   await page.getByRole('link', { name: /Aster Central/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Installation inventory' }),
   ).toBeVisible();
   await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(3);
-  await screenshot(page, 'site-inventory');
+  await captureScreenshot(page, 'site-inventory');
 });
-test('onboarding validates fields, rejects duplicates and persists a linked customer record', async ({
+
+test('atomic customer and initial site onboarding validates fields, rejects duplicates and avoids localStorage business persistence', async ({
   page,
 }) => {
   await page.goto('/customers/new');
-  await page.getByRole('button', { name: 'Create customer' }).click();
-  await expect(page.getByLabel('Legal organisation name')).toBeFocused();
+  await page.getByRole('button', { name: 'Create customer and site' }).click();
+  await expect(page.getByLabel(/Legal organisation name/)).toBeFocused();
   await expect(page.getByText('Select the operating region.')).toBeVisible();
+
   await page
-    .getByLabel('Legal organisation name')
-    .fill(initialCustomers[0].name);
+    .getByLabel(/Legal organisation name/)
+    .fill(initialCustomers[0].legalName);
   await page
-    .getByLabel('Operations contact email')
+    .getByLabel(/Operations contact email/)
     .fill('review@stonehaven.example');
-  await page.getByLabel('Operating region').selectOption('North');
-  await page.getByRole('button', { name: 'Create customer' }).click();
+  await page.getByLabel(/Operating region/).selectOption('North');
+  await page.getByLabel(/Initial site name/).fill('Stonehaven Central');
+  await page.getByLabel(/City/).fill('Jaipur');
+  await page.getByRole('button', { name: 'Create customer and site' }).click();
   await expect(
     page.getByText('An organisation with this name already exists.'),
   ).toBeVisible();
+
   await page
-    .getByLabel('Legal organisation name')
+    .getByLabel(/Legal organisation name/)
     .fill('Stonehaven Review Group');
-  await page.getByRole('button', { name: 'Create customer' }).click();
+  await page.getByRole('button', { name: 'Create customer and site' }).click();
+
   await expect(
     page.getByRole('heading', { name: 'Stonehaven Review Group' }),
   ).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole('heading', { name: 'Stonehaven Review Group' }),
-  ).toBeVisible();
-  await expect(page.getByText('No registered sites')).toBeVisible();
-  await page.goto('/');
-  await expect(page.locator('.metric>strong').first()).toHaveText(
-    String(initialCustomers.length + 1),
-  );
+  await expect(page.getByText('Stonehaven Central')).toBeVisible();
+
+  // Verify customer business data is NOT persisted in browser localStorage.
+  const keys = await getLocalStorageKeys(page);
+  expect(keys.some((k) => k.includes('customers'))).toBe(false);
 });
-test('global search, notifications, profile and keyboard dismissal work', async ({
+
+test('global search, notifications, honest operator profile and keyboard dismissal work', async ({
   page,
 }) => {
   await page.goto('/');
@@ -146,17 +152,46 @@ test('global search, notifications, profile and keyboard dismissal work', async 
   await dialog.getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(expiring[0].id + '$'));
   await expect(page.locator('tr:target')).toContainText(expiring[0].id);
+
   await page.getByRole('button', { name: /Notifications/ }).click();
   await dialog.getByRole('button', { name: 'Mark all read' }).click();
   await expect(dialog.getByText('All caught up')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Operator profile' }).click();
   await expect(
-    dialog.getByText('Operations analyst · Demo profile'),
+    dialog.getByText('Unauthenticated (IAM pending OD05/Q05)'),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 });
+
+test('login UI validates inline, reports OD05/Q05 gate and state routes render cleanly', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to Operations Console' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Continue with Zyposoft SSO' }).click();
+  await expect(page.getByText('Required')).toBeVisible();
+
+  await page.getByLabel(/Work email/).fill('ops@zyposoft.com');
+  await page.getByRole('button', { name: 'Continue with Zyposoft SSO' }).click();
+  await expect(page.getByText(/awaits OD05 \/ Q05 approval/i)).toBeVisible();
+  await captureScreenshot(page, 'login');
+
+  for (const [route, title] of [
+    ['/access-denied', 'Access denied'],
+    ['/session-expired', 'Session expired'],
+  ]) {
+    await page.goto(route);
+    await expect(
+      page.getByRole('heading', { name: title, exact: true }),
+    ).toBeVisible();
+  }
+});
+
 test('tablet navigation, dashboard links and missing-record recovery', async ({
   page,
 }) => {
@@ -170,7 +205,8 @@ test('tablet navigation, dashboard links and missing-record recovery', async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await screenshot(page, 'overview-tablet');
+  await captureScreenshot(page, 'overview-tablet');
+
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page
     .getByRole('dialog')
@@ -180,12 +216,13 @@ test('tablet navigation, dashboard links and missing-record recovery', async ({
     page.getByRole('heading', { name: 'Site directory' }),
   ).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+
   for (const [route, title] of [
     ['/activity', 'Activity log'],
     ['/deployments', 'Deployments'],
     ['/alerts', 'Alert centre'],
     ['/customers/unknown', 'Customer not found'],
-    ['/sites/unknown', 'Page not found'],
+    ['/sites/unknown', 'Site not found'],
   ]) {
     await page.goto(route);
     await expect(

@@ -1,4 +1,5 @@
 'use client';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -17,123 +18,42 @@ import {
   Radio,
   WifiOff,
 } from 'lucide-react';
+import type {
+  ConnectivitySeries,
+  DeploymentStatusRecord,
+  FleetAlertGroup,
+  OperationalActivityRecord,
+} from '../../contracts';
+import { useOperationsApi, useQuery } from '../../data';
 import {
-  activity,
-  alerts,
-  deployments,
-  expiring,
-  fleetHealth,
-  healthy,
-  installations,
-  offline,
-  online,
-  sites,
-  siteById,
-  snapshot,
-} from '../lib/fleet';
-import { DataTable, IconTile, PageHead, PanelHead, Status } from './shared';
-import { useWorkspace } from './shell';
+  DataTable,
+  ErrorState,
+  IconTile,
+  PageHeader,
+  PanelHeader,
+  Skeleton,
+  StatusBadge,
+} from '../../components/ui';
 
-const day = [
-  118,
-  119,
-  119,
-  121,
-  120,
-  121,
-  120,
-  119,
-  118,
-  118,
-  116,
-  119,
-  120,
-  119,
-  122,
-  122,
-  123,
-  121,
-  122,
-  121,
-  120,
-  122,
-  122,
-  121,
-  122,
-  124,
-  124,
-  123,
-  124,
-  123,
-  121,
-  118,
-  117,
-  120,
-  121,
-  123,
-  122,
-  123,
-  125,
-  124,
-  125,
-  124,
-  123,
-  124,
-  123,
-  124,
-  123,
-  online,
-];
-const week = [
-  113,
-  114,
-  117,
-  115,
-  118,
-  119,
-  118,
-  116,
-  119,
-  122,
-  119,
-  120,
-  121,
-  122,
-  120,
-  121,
-  119,
-  117,
-  119,
-  122,
-  123,
-  122,
-  124,
-  121,
-  120,
-  119,
-  122,
-  124,
-  123,
-  124,
-  125,
-  123,
-  online,
-];
-export function Connectivity() {
-  const [period, setPeriod] = useState('24h');
-  const values = period === '24h' ? day : week;
-  const ticks =
-    period === '24h'
-      ? ['16:30', '20:30', '00:30', '04:30', '08:30', '12:30', '16:30']
-      : ['29 Nov', '30 Nov', '1 Dec', '2 Dec', '3 Dec', '4 Dec', '5 Dec'];
+function ConnectivityCard({
+  series24h,
+  series7d,
+}: {
+  series24h: ConnectivitySeries;
+  series7d: ConnectivitySeries;
+}) {
+  const [period, setPeriod] = useState<'24h' | '7d'>('24h');
+  const active = period === '24h' ? series24h : series7d;
+  const values = active.points;
   const points = values.map((v, i) => [
-    (i / (values.length - 1)) * 590 + 2,
+    (i / Math.max(1, values.length - 1)) * 590 + 2,
     ((128 - v) / 24) * 92 + 5,
   ]);
   const line = points
     .map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1))
     .join(' ');
-  const end = points[points.length - 1];
+  const end = points[points.length - 1] ?? [2, 50];
+
   return (
     <section className="connectivity">
       <div className="chart-top">
@@ -142,9 +62,10 @@ export function Connectivity() {
           Fleet connectivity
         </h2>
         <div className="period" aria-label="Chart period">
-          {['24h', '7d'].map((p) => (
+          {(['24h', '7d'] as const).map((p) => (
             <button
               key={p}
+              type="button"
               onClick={() => setPeriod(p)}
               aria-pressed={p === period}
             >
@@ -153,16 +74,18 @@ export function Connectivity() {
           ))}
         </div>
       </div>
+
       <div className="connection-values">
         <div>
           <span className="dot mint" />
-          Online <strong>{online}</strong>
+          Online <strong>{active.onlineCount}</strong>
         </div>
         <div>
           <span className="dot coral" />
-          Offline <strong>{offline.length}</strong>
+          Offline <strong>{active.offlineCount}</strong>
         </div>
       </div>
+
       <div className="plot">
         <div className="axis-y">
           <span>128</span>
@@ -182,7 +105,7 @@ export function Connectivity() {
               ' to ' +
               Math.max(...values) +
               ', ending at ' +
-              online
+              active.onlineCount
             }
           >
             <defs>
@@ -215,29 +138,36 @@ export function Connectivity() {
             <circle cx={end[0]} cy={end[1]} r="3.2" fill="#a0f5dd" />
           </svg>
           <div className="axis-x">
-            {ticks.map((t, i) => (
-              <span key={i}>{t}</span>
+            {active.labels.map((label, i) => (
+              <span key={i}>{label}</span>
             ))}
           </div>
         </div>
       </div>
+
       <footer>
         <span>
           <i className="dot mint" />
-          Online installations
+          Online installations ({active.staleCount} stale evidence excluded from
+          healthy)
         </span>
         <span>IST · {period === '24h' ? '24-hour' : '7-day'} history</span>
       </footer>
     </section>
   );
 }
-const alertIcons = [WifiOff, KeyRound, HeartPulse];
-export function AlertList() {
+
+const ALERT_ICONS = [WifiOff, KeyRound, HeartPulse];
+
+function AlertList({ alerts }: { alerts: readonly FleetAlertGroup[] }) {
   return (
     <div className="alert-list">
       {alerts.map((a, i) => (
-        <Link key={a.id} href={'/installations?filter=' + a.filter}>
-          <IconTile tone={['red', 'amber', 'blue'][i]} icon={alertIcons[i]} />
+        <Link key={a.id} href={`/installations?filter=${a.filterKey}`}>
+          <IconTile
+            tone={['red', 'amber', 'blue'][i % 3]}
+            icon={ALERT_ICONS[i % ALERT_ICONS.length]}
+          />
           <div>
             <strong>{a.title}</strong>
             <small>{a.detail}</small>
@@ -249,41 +179,57 @@ export function AlertList() {
     </div>
   );
 }
-export function DeploymentTable({ all = false }: { all?: boolean }) {
+
+export function DeploymentRowsTable({
+  deployments,
+  limit,
+}: {
+  deployments: readonly DeploymentStatusRecord[];
+  limit?: number;
+}) {
+  const rows = limit ? deployments.slice(0, limit) : deployments;
   return (
     <DataTable
       caption="Deployment overview"
       headers={['Product / site', 'Version', 'Status', 'Time (IST)']}
     >
-      {deployments.slice(0, all ? deployments.length : 4).map((d) => (
-        <tr key={d.unit.id}>
+      {rows.map((d) => (
+        <tr key={d.id}>
           <td>
             <Link
               className="table-identity"
-              href={'/sites/' + d.site.id + '#' + d.unit.id}
+              href={`/sites/${d.siteId}#${d.installationId}`}
             >
               <IconTile icon={Package} tone="neutral" />
               <span>
-                <strong>{d.unit.product}</strong>
-                <small>{d.site.name}</small>
+                <strong>{d.productName}</strong>
+                <small>{d.siteName}</small>
               </span>
             </Link>
           </td>
-          <td className="mono">v{d.unit.version}</td>
+          <td className="mono">v{d.version}</td>
           <td>
-            <Status value={d.outcome} />
+            <StatusBadge value={d.outcome} />
           </td>
-          <td className="numeric">{d.time}</td>
+          <td className="numeric">{d.timeIst}</td>
         </tr>
       ))}
     </DataTable>
   );
 }
-export function ActivityList({ all = false }: { all?: boolean }) {
+
+export function ActivityRowsList({
+  items,
+  limit,
+}: {
+  items: readonly OperationalActivityRecord[];
+  limit?: number;
+}) {
+  const rows = limit ? items.slice(0, limit) : items;
   return (
     <div className="activity-list">
-      {activity.slice(0, all ? activity.length : 3).map((a) => (
-        <Link key={a.time} href={'/sites/' + a.target.id}>
+      {rows.map((a) => (
+        <Link key={a.id} href={`/sites/${a.siteId}`}>
           <span
             className={
               'event-icon ' + (a.status === 'Offline' ? 'red' : 'green')
@@ -298,65 +244,93 @@ export function ActivityList({ all = false }: { all?: boolean }) {
           <div>
             <strong>{a.title}</strong>
             <small>
-              {a.target.name} · {a.detail}
+              {a.siteName} · {a.detail}
             </small>
           </div>
-          <time>{a.time} IST</time>
+          <time>{a.timeIst} IST</time>
         </Link>
       ))}
     </div>
   );
 }
-export default function Dashboard() {
-  const { customers } = useWorkspace();
+
+export function OperationsDashboard() {
+  const api = useOperationsApi();
+  const overview = useQuery(['fleet', 'overview'], (signal) =>
+    api.getFleetOverview({ signal }),
+  );
+
+  if (overview.isLoading) {
+    return <Skeleton label="Loading operations overview" />;
+  }
+
+  if (overview.isError || !overview.data) {
+    return (
+      <>
+        <PageHeader
+          title="Operations overview"
+          description="Fleet health, deployments and customer operations at a glance."
+        />
+        <section className="panel">
+          <ErrorState
+            title="Operations overview unavailable"
+            error={overview.error}
+            onRetry={overview.refetch}
+          />
+        </section>
+      </>
+    );
+  }
+
+  const data = overview.data;
   const metrics = [
     {
       title: 'Total customers',
-      value: customers.length,
+      value: data.totalCustomers,
       icon: Building2,
       tone: 'blue',
-      note:
-        customers.filter((c) => c.lifecycle === 'Active').length +
-        ' active customers',
+      note: `${data.activeCustomers} active customers`,
       href: '/customers',
     },
     {
       title: 'Total sites',
-      value: sites.length,
+      value: data.totalSites,
       icon: MapPin,
       tone: 'purple',
-      note: 'Across 4 regions',
+      note: `Across ${data.regionCount} regions`,
       href: '/sites',
     },
     {
       title: 'Active installations',
-      value: installations.length,
+      value: data.totalInstallations,
       icon: Cpu,
       tone: 'teal',
-      note: '2 deployed products',
+      note: `${data.deployedProductCount} deployed products`,
       href: '/installations',
     },
     {
       title: 'Installation health',
-      value: fleetHealth + '%',
+      value: `${data.healthPercentage}%`,
       icon: HeartPulse,
       tone: 'green',
-      note: healthy.length + ' healthy installations',
+      note: `${data.healthyInstallations} verified healthy`,
       href: '/installations?filter=Healthy',
     },
   ];
+
   return (
     <>
-      <PageHead
+      <PageHeader
         title="Operations overview"
         description="Fleet health, deployments and customer operations at a glance."
         action={
           <div className="date-chip">
             <CalendarDays size={15} />
-            {snapshot}
+            {data.snapshotDate}
           </div>
         }
       />
+
       <div className="metrics">
         {metrics.map((m) => (
           <Link className="metric" href={m.href} key={m.title}>
@@ -372,27 +346,34 @@ export default function Dashboard() {
           </Link>
         ))}
       </div>
+
       <div className="dashboard-grid">
-        <Connectivity />
+        <ConnectivityCard
+          series24h={data.connectivity24h}
+          series7d={data.connectivity7d}
+        />
+
         <section className="panel attention">
           <div className="panel-head">
             <div className="title-with-icon">
               <span className="signal-mark" />
               <h2>Needs attention</h2>
             </div>
-            <span className="count-pill">{alerts.length}</span>
+            <span className="count-pill">{data.alerts.length}</span>
           </div>
-          <AlertList />
+          <AlertList alerts={data.alerts} />
           <Link className="panel-foot" href="/alerts">
             Open alert centre <ArrowRight size={14} />
           </Link>
         </section>
+
         <section className="panel deploy-panel">
-          <PanelHead title="Deployment overview" href="/deployments" />
-          <DeploymentTable />
+          <PanelHeader title="Deployment overview" href="/deployments" />
+          <DeploymentRowsTable deployments={data.recentDeployments} limit={4} />
         </section>
+
         <section className="panel licence-panel">
-          <PanelHead
+          <PanelHeader
             title="Licence expiries"
             href="/installations?filter=Expiring"
           />
@@ -401,30 +382,37 @@ export default function Dashboard() {
             Next 30 days
           </div>
           <div className="licence-list">
-            {expiring.map((i) => (
-              <Link key={i.id} href={'/sites/' + i.siteId + '#' + i.id}>
+            {data.expiringEntitlements.map((inst) => (
+              <Link key={inst.id} href={`/sites/${inst.siteId}#${inst.id}`}>
                 <div>
-                  <strong>{siteById(i.siteId).name}</strong>
-                  <small>{i.product}</small>
+                  <strong>{inst.siteName}</strong>
+                  <small>{inst.productName}</small>
                 </div>
-                <span className={'due ' + (i.expiryDays < 7 ? 'urgent' : '')}>
-                  {i.expiryDays} days
+                <span
+                  className={
+                    'due ' + (inst.entitlement.daysRemaining < 7 ? 'urgent' : '')
+                  }
+                >
+                  {inst.entitlement.daysRemaining} days
                 </span>
               </Link>
             ))}
           </div>
         </section>
+
         <section className="panel full">
-          <PanelHead
+          <PanelHeader
             title="Recent activity"
             href="/activity"
             label="Activity log"
           />
-          <ActivityList />
+          <ActivityRowsList items={data.recentActivity} limit={3} />
         </section>
       </div>
+
       <div className="snapshot-note">
-        <CircleCheck size={13} /> Fleet snapshot · {snapshot}, 16:30 IST
+        <CircleCheck size={13} /> Fleet snapshot · {data.snapshotDate},{' '}
+        {data.snapshotTimestampIst}
       </div>
     </>
   );
