@@ -1,0 +1,424 @@
+{
+  "source_sha256": "d6b7998a83d62b32acdaacf0afed3c0ebcaf932f47d77d9448cd473745b7b637",
+  "baseline": "9580bf1848bf08be1b49204efbf39e5c75fc4e3d",
+  "runs": [
+    {
+      "log": "baseline-red.log",
+      "sha256": "4e5b44fa0fa766f9f4cfd947a869dc11055088633f5bc37c2a6f54408a73fe04",
+      "outcome": "EXPECTED_DIAGNOSTIC_FAILURE"
+    },
+    {
+      "log": "baseline.log",
+      "sha256": "9951f62cf6403f5be2cab92efa4b81912438435de0282da50d0e320e3f15f97a",
+      "outcome": "PASS"
+    },
+    {
+      "log": "build-linux-race.log",
+      "sha256": "29aabb175864952d6ad31aef15ed433c441871db18994251ab3d51594f35ff21",
+      "outcome": "PASS",
+      "command": [
+        "go",
+        "test",
+        "-c",
+        "-o",
+        "D:\\ZypoOps-One\\.work\\sprint3r3\\linux-race\\",
+        "-race",
+        "-ldflags",
+        "-linkmode=external -extldflags=-Wl,--dynamic-linker,/mnt/host/d/ZypoOps-One/.work/linux-glibc/ld-linux-x86-64.so.2,-rpath,/mnt/host/d/ZypoOps-One/.work/linux-glibc",
+        "./..."
+      ],
+      "seconds": 21.48,
+      "exit_code": 0,
+      "environment": {
+        "GOOS": "linux",
+        "GOARCH": "amd64",
+        "CGO_ENABLED": "1",
+        "CC": "D:/ZypoOps-One/.work/zigtool/ziglang/zig.exe cc -target x86_64-linux-gnu.2.36",
+        "ZIG_GLOBAL_CACHE_DIR": "D:\\ZypoOps-One\\.work\\zig-global",
+        "ZIG_LOCAL_CACHE_DIR": "D:\\ZypoOps-One\\.work\\zig-local"
+      }
+    },
+    {
+      "log": "build-linux.log",
+      "sha256": "29aabb175864952d6ad31aef15ed433c441871db18994251ab3d51594f35ff21",
+      "outcome": "PASS",
+      "command": [
+        "go",
+        "test",
+        "-c",
+        "-o",
+        "D:\\ZypoOps-One\\.work\\sprint3r3\\linux\\",
+        "./..."
+      ],
+      "seconds": 3.86,
+      "exit_code": 0,
+      "environment": {
+        "GOOS": "linux",
+        "GOARCH": "amd64",
+        "CGO_ENABLED": "0"
+      }
+    },
+    {
+      "log": "central-09.log",
+      "sha256": "5a33e38b76af6b8ec42c8b236ecc25f5914f18eb6ef1022e3ae15a0f4c1c25b3",
+      "outcome": "PASS",
+      "command": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "seconds": 118.8,
+      "exit_code": 0,
+      "environment": {
+        "SPRINT3R1_STRESS": "0"
+      }
+    },
+    {
+      "log": "central-10.log",
+      "sha256": "02de346950a385fb0070d24c1d78089aa4e46063f3446d6a8eac60ae6f50004e",
+      "outcome": "PASS",
+      "command": [
+        "node",
+        "infrastructure/local-development/tenancy.mjs"
+      ],
+      "seconds": 78.59,
+      "exit_code": 0,
+      "environment": {
+        "SPRINT3R1_STRESS": "1"
+      }
+    },
+    {
+      "log": "focused.log",
+      "sha256": "84902f97aa3362d02fc7061f8290fb39503dc4b8d001a2974cf9bc60a537444c",
+      "outcome": "PASS"
+    },
+    {
+      "log": "generate.log",
+      "sha256": "c0fee9599c54e250cc4101e465afcfa25dddc16c58cee46af294a347647563a7",
+      "outcome": "PASS",
+      "command": [
+        "node",
+        "scripts/generate-types.mjs"
+      ],
+      "seconds": 0.06,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "lint.log",
+      "sha256": "a3c9beb09d0be3f47f20b152343768083eb3bf2f339889d38d424f6f7f79dad0",
+      "outcome": "PASS",
+      "command": [
+        "pnpm.cmd",
+        "lint"
+      ],
+      "seconds": 8.38,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-cryptography.log",
+      "sha256": "6b3d0419fcb2111a02d79b254f86c0ead818dda5e4cfd884e7ded86dce3577cc",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux/cryptography.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 4.8,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-local-helper.log",
+      "sha256": "2c9f1835ca3b5d32dc441935b47e82f58201b902057c7f23f7600b05ffe72bde",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux/local-helper.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 1.42,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-local-policy.log",
+      "sha256": "6177204e71d60ece7f25146e3dda6fd238c682ee8ed0104cb33912262a394cc4",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux/local-policy.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 0.72,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-race-cryptography.log",
+      "sha256": "63e4a4d1059f9a84104f6ad164430a5e8af81c0c0d2a2960b153f0b945c5ee96",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux-race/cryptography.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 1.66,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-race-local-helper.log",
+      "sha256": "cc345e259058ef2e579801fed004c12e1a9963217883ffb45da20e9bd948bee2",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux-race/local-helper.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 2.47,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-race-local-policy.log",
+      "sha256": "4fb79c5e3b7b7b64bb3433156c16415680eb8f4388fa17caea54096fe93065c6",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux-race/local-policy.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 2.89,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-race-site-agent.log",
+      "sha256": "bdf4ab86daa41a52273d3304b1718e5cb6eebf48cf42f0a2a8824946027e8572",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux-race/site-agent.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 12.75,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-race-sprint2.log",
+      "sha256": "ad3e5e9fb07b56ed67c0e6073d0025f5f01b1914ca952bb33e4dd7ca4b5ff594",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux-race/sprint2.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 110.58,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-site-agent.log",
+      "sha256": "dff784f680296146037042dc9c884a2f33af60a1bd3e157c8a6857053f34cf41",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux/site-agent.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 5.61,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "linux-sprint2.log",
+      "sha256": "a49a03b0781783b9365a1ccac3d712194c9c563437850219deab9685279ed3be",
+      "outcome": "PASS",
+      "command": [
+        "wsl.exe",
+        "-d",
+        "docker-desktop",
+        "-u",
+        "nobody",
+        "--exec",
+        "/mnt/host/d/ZypoOps-One/.work/sprint3r3/linux/sprint2.test",
+        "-test.v",
+        "-test.count=1"
+      ],
+      "seconds": 40.58,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "prisma.log",
+      "sha256": "b8002f4625f4c9c4b77583fb9647dbeb81181b34ba2b34763e433681f93ef76b",
+      "outcome": "PASS",
+      "command": [
+        "node",
+        "node_modules/prisma/build/index.js",
+        "generate",
+        "--schema",
+        "packages/database/schema.prisma"
+      ],
+      "seconds": 1.56,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "test-interop.log",
+      "sha256": "9887dbf783dd2d60eaae866b9ec47e3c134e678d612e36890a311d8c8f985127",
+      "outcome": "PASS",
+      "command": [
+        "pnpm.cmd",
+        "test:interop"
+      ],
+      "seconds": 5.23,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "test.log",
+      "sha256": "76bfb401b23c6e1dfdf13c509273e409314b9abe54fadef0f475cb28f1e60799",
+      "outcome": "PASS",
+      "command": [
+        "pnpm.cmd",
+        "test"
+      ],
+      "seconds": 1.89,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "typecheck.log",
+      "sha256": "09d02f381a8ed7c8b180f453a26bc51da671a67f714b05fe4e56ff7129f14c2e",
+      "outcome": "PASS",
+      "command": [
+        "pnpm.cmd",
+        "typecheck"
+      ],
+      "seconds": 14.31,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "vet-linux.log",
+      "sha256": "c0fee9599c54e250cc4101e465afcfa25dddc16c58cee46af294a347647563a7",
+      "outcome": "PASS",
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "seconds": 15.88,
+      "exit_code": 0,
+      "environment": {
+        "GOOS": "linux",
+        "GOARCH": "amd64",
+        "CGO_ENABLED": "0"
+      }
+    },
+    {
+      "log": "vet.log",
+      "sha256": "c0fee9599c54e250cc4101e465afcfa25dddc16c58cee46af294a347647563a7",
+      "outcome": "PASS",
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "seconds": 11.84,
+      "exit_code": 0,
+      "environment": {}
+    },
+    {
+      "log": "windows-race.log",
+      "sha256": "3eb7656f7b85fec326a454162531826c28c2731736ddb5d62115de79060cdab1",
+      "outcome": "PASS",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-race",
+        "-json",
+        "./..."
+      ],
+      "seconds": 38.22,
+      "exit_code": 0,
+      "environment": {
+        "CGO_ENABLED": "1",
+        "CC": "clang"
+      }
+    },
+    {
+      "log": "windows.log",
+      "sha256": "ad98f4c8d123a6bcab928be2fa22db78284cad9b912ff7a052eca1868597c53b",
+      "outcome": "PASS",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-json",
+        "./..."
+      ],
+      "seconds": 11.38,
+      "exit_code": 0,
+      "environment": {}
+    }
+  ]
+}

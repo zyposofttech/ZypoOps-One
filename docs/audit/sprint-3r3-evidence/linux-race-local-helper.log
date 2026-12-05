@@ -1,0 +1,40 @@
+Candidate source SHA-256 d6b7998a83d62b32acdaacf0afed3c0ebcaf932f47d77d9448cd473745b7b637
+=== RUN   TestContainment
+=== RUN   TestContainment/tampered_manifest
+=== RUN   TestContainment/missing_consent
+=== RUN   TestContainment/unapproved_operation
+=== RUN   TestContainment/unsigned_job
+=== RUN   TestContainment/unsigned_manifest
+=== RUN   TestContainment/wrong_site
+=== RUN   TestContainment/wrong_purpose
+=== RUN   TestContainment/target_mismatch
+=== RUN   TestContainment/missing_backup
+=== RUN   TestContainment/tampered_signed_job
+=== RUN   TestContainment/signed_job_with_wrong_purpose
+--- PASS: TestContainment (0.87s)
+    --- PASS: TestContainment/tampered_manifest (0.05s)
+    --- PASS: TestContainment/missing_consent (0.04s)
+    --- PASS: TestContainment/unapproved_operation (0.04s)
+    --- PASS: TestContainment/unsigned_job (0.04s)
+    --- PASS: TestContainment/unsigned_manifest (0.04s)
+    --- PASS: TestContainment/wrong_site (0.04s)
+    --- PASS: TestContainment/wrong_purpose (0.04s)
+    --- PASS: TestContainment/target_mismatch (0.05s)
+    --- PASS: TestContainment/missing_backup (0.05s)
+    --- PASS: TestContainment/tampered_signed_job (0.04s)
+    --- PASS: TestContainment/signed_job_with_wrong_purpose (0.05s)
+=== RUN   TestUnapprovedArtifactAndLock
+=== RUN   TestUnapprovedArtifactAndLock/artifact
+=== RUN   TestUnapprovedArtifactAndLock/clinical_lock
+--- PASS: TestUnapprovedArtifactAndLock (0.16s)
+    --- PASS: TestUnapprovedArtifactAndLock/artifact (0.08s)
+    --- PASS: TestUnapprovedArtifactAndLock/clinical_lock (0.09s)
+=== RUN   TestKernelSocketPeer
+=== RUN   TestKernelSocketPeer/allowed
+=== RUN   TestKernelSocketPeer/wrong_UID
+=== RUN   TestKernelSocketPeer/wrong_GID
+--- PASS: TestKernelSocketPeer (0.20s)
+    --- PASS: TestKernelSocketPeer/allowed (0.10s)
+    --- PASS: TestKernelSocketPeer/wrong_UID (0.05s)
+    --- PASS: TestKernelSocketPeer/wrong_GID (0.05s)
+PASS

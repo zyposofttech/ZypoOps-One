@@ -1,0 +1,17 @@
+# Sprint 3R.3 AUX-01 first-publication chronology
+
+**Local release candidate for focused independent closure review.** The consolidated audit scored the local parent 9.0/10 and reopened AUD-S3-P2-04. It closed the other six remediation findings and preserved six earlier closures. The new candidate preserves those dispositions and claims zero independent closures. The only runtime change is in JobService.progress.
+
+At audited revision 9580bf1848bf08be1b49204efbf39e5c75fc4e3d, jobs.ts:124 recorded attempt start, line 156 recorded publication, and line 250 used start for signed progress. MC-04 already used the first possible publication. A disposable PostgreSQL diagnostic read the two stored timestamps and compared the audited source predicate with the catalogue requirement. Its lower bounds differed by 23 ms. This is source-backed database evidence; the baseline did not receive a deliberately backdated signed message. The complete original independent audit and its embedded evidence ZIP are preserved byte-for-byte.
+
+For AUX-01, the first DELIVERED or PUBLICATION_POSSIBLE attempt in attempt-number order remains authoritative across retries. Legacy DELIVERED uses started_at. New attempts require exactly one successful DISPATCH_PUBLICATION record matching tenant, site, job and attempt, with a timestamp at or after reservation. Pending and suppressed attempts supply no anchor. The event may lead the anchor by exactly one second, must precede or equal the envelope, and the envelope may lead the synthetic clock by at most one second. The accepted stage, sequence, identity and current signer checks and terminal receipt handling retain their prior behavior. Progress has no local effect or hold-release path.
+
+Five new PostgreSQL cases cover the boundary and retry, pending, suppressed, missing-marker and legacy histories. The boundary case checks no persisted progress or receipt and an active job after denial, and accepts precisely the earliest legal event even after retry. Existing cases exercise incorrect execution, scope, invalid stages, sequence, future and reversed timestamps, recovery and one local effect per installation. The candidate fingerprint is d6b7998a83d62b32acdaacf0afed3c0ebcaf932f47d77d9448cd473745b7b637.
+
+## Release identity
+
+The audited commit's direct parent was the tip of live remote main before publication. Local main was one commit ahead with the intended origin configured. The previous audit received HTTP 422 for the audited commit. These facts establish an unpublished local commit; historical evidence does not identify a rejected push or authentication cause. The release uses normal fast-forward ancestry. Exact release SHA, hosted run and downloaded artifact can only be verified after this commit exists. This document records the pre-publication freeze.
+
+The runtime, new tests, archive attributes, unchanged independent HTML, this report, traceability, runtime evidence and registered logs comprise the change. There is no migration. Migrations 001 through 006, the approved ADR, MC-09, LOCAL-01, Agent and Helper retain their accepted sources. Governance remains at six open blockers, zero of eight OD approvals, and production NO_GO. Sprint 4 requires independent closure and exact-candidate hosted acceptance.
+
+[Traceability](../audit/O1-Sprint-3R.3-Remediation-Traceability.json) | [Runtime evidence and hashes](../audit/O1-Sprint-3R.3-Runtime-Evidence.md) | [Independent audit](../audit/O1-Sprint-3R.2-Consolidated-Independent-Reaudit.html)

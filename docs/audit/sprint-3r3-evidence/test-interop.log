@@ -1,0 +1,15 @@
+Candidate source SHA-256 d6b7998a83d62b32acdaacf0afed3c0ebcaf932f47d77d9448cd473745b7b637
+
+> zyposoft-operations-platform@ test:interop D:\ZypoOps-One
+> node --test tests/cryptography/*.test.ts
+
+✔ TS to Go to TS ES256 (2794.4707ms)
+✔ TS to Go to TS Ed25519 (514.1561ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4253.3195

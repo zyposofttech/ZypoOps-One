@@ -693,3 +693,46 @@ test('3R.2 deferred consent expires between successful insert and transaction co
   assert.equal((await h.readiness.proposalStatus(h.op,id)).status,'ABSENT');
   assert.equal((await admin.approval_grant.findUniqueOrThrow({where:{id}})).consumed_at,null);
 });
+
+async function progressFixture(){
+  await h.enroll();
+  const plan=await h.plan();await plan.create();
+  const job=await admin.management_job.findUniqueOrThrow({where:{id:plan.id}});
+  const submit=(time:number,sequence_number=1)=>{
+    const message=h.f.unsigned('AUX-01',h.s,{execution_id:job.execution_id,job_id:job.id,sequence_number,
+      stage_code:'VERIFY_ARTIFACT',progress_state:'RECEIVED',event_at:new Date(time).toISOString()});
+    message.sent_at=new Date(Math.max(time,Date.now())).toISOString();
+    return h.jobs.progress(h.device,h.f.signed(message,h.s.keys.progress));
+  };
+  return {job,submit};
+}
+
+test('3R.3 AUX-01 one-second publication boundary remains anchored across retry',async()=>{
+  const {job,submit}=await progressFixture();
+  assert.ok(await h.jobs.next(h.device));
+  const attempt=await admin.job_attempt.findFirstOrThrow({where:{job_id:job.id}});
+  const stamp=await admin.operational_audit_event.findFirstOrThrow({where:{correlation_id:job.id,resource_id:attempt.id,event_code:'DISPATCH_PUBLICATION'}});
+  const published=+stamp.created_at;
+  // An earlier reservation makes both sides of the one-second boundary distinguishable on every host.
+  await admin.job_attempt.update({where:{id:attempt.id},data:{started_at:new Date(published-3000)}});
+  await assert.rejects(submit(published-1001),/PROGRESS_TIME/);
+  assert.equal(await admin.job_progress_event.count({where:{job_id:job.id}}),0);
+  assert.equal((await h.jobs.deliveryStatus(h.op,job.id)).receipt,null);
+  assert.equal((await admin.management_job.findUniqueOrThrow({where:{id:job.id}})).state,'ACCEPTED');
+  await admin.$executeRaw`SELECT pg_sleep_until(${new Date(published+300)}::timestamptz)`;
+  assert.ok(await h.jobs.next(h.device));
+  await submit(published-1000);await submit(published+1,2);
+  assert.equal(await admin.job_progress_event.count({where:{job_id:job.id}}),2);
+});
+
+for(const state of ['PUBLICATION_PENDING','NOT_PUBLISHED','PUBLICATION_POSSIBLE','DELIVERED']){
+  test('3R.3 AUX-01 first attempt evidence '+state,async()=>{
+    const {job,submit}=await progressFixture();
+    const start=Date.now()-5000;
+    await admin.job_attempt.create({data:{...scope(h.op),id:randomUUID(),job_id:job.id,attempt_no:1,state,started_at:new Date(start)}});
+    if(state==='DELIVERED') await submit(start-1000);
+    else await assert.rejects(submit(start),state==='PUBLICATION_POSSIBLE'?/PUBLICATION_EVIDENCE/:/UNDELIVERED/);
+    assert.equal(await admin.job_progress_event.count({where:{job_id:job.id}}),state==='DELIVERED'?1:0);
+    assert.equal(await admin.job_receipt.count({where:{job_id:job.id}}),0);
+  });
+}

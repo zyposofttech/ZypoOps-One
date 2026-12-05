@@ -1,0 +1,15 @@
+Candidate source SHA-256 d6b7998a83d62b32acdaacf0afed3c0ebcaf932f47d77d9448cd473745b7b637
+✔ AUX-01 requires durable dispatch, temporal order, supported stage, sequence and original identity (500.5459ms)
+✔ 3R.3 AUX-01 one-second publication boundary remains anchored across retry (664.91ms)
+✔ 3R.3 AUX-01 first attempt evidence PUBLICATION_PENDING (218.5217ms)
+✔ 3R.3 AUX-01 first attempt evidence NOT_PUBLISHED (218.108ms)
+✔ 3R.3 AUX-01 first attempt evidence PUBLICATION_POSSIBLE (419.611ms)
+✔ 3R.3 AUX-01 first attempt evidence DELIVERED (363.8706ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3192.615

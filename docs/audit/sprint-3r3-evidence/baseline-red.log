@@ -1,0 +1,32 @@
+Audited baseline source 84e76adec68b3a60210242e1e9ab28404737f9c803cbbeddc5d09d74d514229b
+✖ 3R.3 baseline publication anchor diagnostic (772.5193ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2882.7961
+
+✖ failing tests:
+
+test at tests\central-hardening\authority.test.ts:697:1
+✖ 3R.3 baseline publication anchor diagnostic (772.5193ms)
+  AssertionError [ERR_ASSERTION]: progress lower bound must use the observed publication
+  + actual - expected
+  
+  + 1796450582269
+  - 1796450582292
+               ^
+  
+      at TestContext.<anonymous> (file:///D:/ZypoOps-One/tests/central-hardening/authority.test.ts:705:10)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1796450582269,
+    expected: 1796450582292,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

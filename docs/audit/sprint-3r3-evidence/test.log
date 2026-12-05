@@ -1,0 +1,44 @@
+Candidate source SHA-256 d6b7998a83d62b32acdaacf0afed3c0ebcaf932f47d77d9448cd473745b7b637
+
+> zyposoft-operations-platform@ test D:\ZypoOps-One
+> node --test tests/contract/*.test.ts
+
+✔ site signer validates the approval shape before issuing a usable attestation (15.7685ms)
+✔ golden MC-01 (3.5724ms)
+✔ golden MC-02 (2.6968ms)
+✔ golden MC-03 (5.3091ms)
+✔ golden MC-04 (2.6794ms)
+✔ golden MC-05 (3.8628ms)
+✔ golden MC-06 (3.7671ms)
+✔ golden MC-07 (3.0483ms)
+✔ golden MC-08 (3.0198ms)
+✔ golden MC-09 (1.5097ms)
+✔ golden MC-10 (2.7332ms)
+✔ golden MC-11 (3.1864ms)
+✔ golden MC-12 (2.5658ms)
+✔ golden MC-13 (2.8761ms)
+✔ golden MC-14 (2.253ms)
+✔ golden AUX-01 (2.5744ms)
+✔ CT-O0-17-CROSS_SITE (1.2159ms)
+✔ CT-O0-07-WRONG_PURPOSE (0.5558ms)
+✔ new central signature cannot move site consent (3.0796ms)
+✔ JCS shared corpus and wire budgets (2.9219ms)
+✔ signature, trust and pinned wire version rejection (3.2649ms)
+✔ MC-10 nullable reference, length boundary and LOCAL-01 field rejection (5.229ms)
+✔ command REQUEST_HEALTH (2.5387ms)
+✔ command APPLY_SITE_CONFIG (0.852ms)
+✔ command DEPLOY_RELEASE (1.0232ms)
+✔ command VERIFY_DEPLOYMENT (0.9754ms)
+✔ command ROTATE_AGENT_CERT (0.8072ms)
+✔ command APPLY_DEVICE_PROFILE (0.7487ms)
+✔ command COLLECT_DIAGNOSTICS (0.6583ms)
+✔ command PAUSE_ROLLOUT (0.6781ms)
+✔ command REVOKE_SUPPORT_SESSION (0.6049ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 806.2962

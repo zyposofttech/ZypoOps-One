@@ -245,9 +245,19 @@ export class JobService {
       requireThat(b.execution_id===job.execution_id && /^(VERIFY_ARTIFACT|PREFLIGHT|POST_VERIFY|BEFORE_EFFECT|VERIFIED)$/.test(b.stage_code),'PROGRESS_BINDING');
       const first=await tx.job_attempt.findFirst({where:{job_id:job.id,state:{in:possibleDelivery}},orderBy:{attempt_no:'asc'}});
       requireThat(first,'UNDELIVERED');
+      let anchor=first.started_at;
+      if(first.state==='PUBLICATION_POSSIBLE'){
+        const stamps=await tx.operational_audit_event.findMany({
+          where:{...scope(p),correlation_id:job.id,resource_id:first.id,event_code:'DISPATCH_PUBLICATION'},
+          select:{created_at:true,outcome:true,reason_code:true},take:2,
+        });
+        requireThat(stamps.length===1 && stamps[0].outcome==='OK' && stamps[0].reason_code==='NONE'
+          && +stamps[0].created_at>=+first.started_at,'PUBLICATION_EVIDENCE');
+        anchor=stamps[0].created_at;
+      }
       const event=Date.parse(b.event_at),sent=Date.parse(m.sent_at);
       // One second of synthetic peer clock skew. Reconnection has no maximum transit delay.
-      requireThat(event>=+first.started_at-1000 && event<=sent && sent<=Date.now()+1000,'PROGRESS_TIME');
+      requireThat(event>=+anchor-1000 && event<=sent && sent<=Date.now()+1000,'PROGRESS_TIME');
       const stages={RECEIVED:['VERIFY_ARTIFACT'],VALIDATED:['VERIFY_ARTIFACT','PREFLIGHT'],ACCEPTED:['PREFLIGHT','BEFORE_EFFECT'],RUNNING:['VERIFY_ARTIFACT','BEFORE_EFFECT','POST_VERIFY','VERIFIED']};
       requireThat(stages[b.progress_state].includes(b.stage_code),'PROGRESS_STAGE');
       const prev=await tx.job_progress_event.findFirst({where:{job_id:job.id},orderBy:{sequence_number:'desc'}});
