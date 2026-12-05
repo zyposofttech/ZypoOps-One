@@ -69,7 +69,7 @@ export function CustomerDirectory() {
       ),
   );
 
-  const canOnboard = hasPermission(session, 'customers:onboard');
+  const canRegister = hasPermission(session, 'customers:register');
 
   return (
     <>
@@ -77,7 +77,7 @@ export function CustomerDirectory() {
         title="Customers"
         description="Manage customer organisations, support tiers and lifecycle status."
         action={
-          canOnboard ? (
+          canRegister ? (
             <Link className="button primary" href="/customers/new">
               <Plus size={16} />
               Onboard customer
@@ -193,6 +193,7 @@ export function CustomerDirectory() {
               onClick={() => {
                 setSearch('');
                 setFilter('');
+                setSort('id');
                 setPage(0);
               }}
             >

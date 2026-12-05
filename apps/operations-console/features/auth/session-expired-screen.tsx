@@ -2,11 +2,8 @@
 
 import Link from 'next/link';
 import { ClockAlert } from 'lucide-react';
-import { useAuth } from '../../auth';
 
 export function SessionExpiredScreen() {
-  const { resetPreviewState } = useAuth();
-
   return (
     <section className="panel state-panel" role="alert">
       <div className="empty">
@@ -17,11 +14,7 @@ export function SessionExpiredScreen() {
           to resume operations.
         </p>
         <div className="error-actions">
-          <Link
-            href="/login"
-            className="button primary"
-            onClick={() => resetPreviewState()}
-          >
+          <Link href="/login?reason=expired" className="button primary">
             Sign in again
           </Link>
         </div>

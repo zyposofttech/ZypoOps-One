@@ -1,5 +1,5 @@
 /**
- * Canonical frontend-facing domain data contracts for ZypoOps One.
+ * Canonical frontend-facing domain data contracts for ZypoOps One (Batch 2).
  *
  * Boundaries:
  * - Preserves canonical backend identifiers, lifecycle states, and authority boundaries.
@@ -7,6 +7,8 @@
  *   bootstrap secrets, raw internal evidence, or clinical/PHI records.
  * - Explicitly distinguishes current health from stale/unknown/last-known health.
  */
+
+import type { OperatorRoleCode } from '../auth/types';
 
 /** Canonical tenant lifecycle states in services/ops-api/modules/registry.ts */
 export type CanonicalCustomerLifecycle =
@@ -67,8 +69,8 @@ export interface EntitlementSummary {
   readonly productKey: string;
   readonly state: EntitlementState;
   readonly policyEpoch: number;
-  readonly expiresAt: string;
-  readonly daysRemaining: number;
+  readonly expiresAt: string | null;
+  readonly daysRemaining: number | null;
   readonly postGraceMode: 'WARN_ONLY';
 }
 
@@ -113,9 +115,11 @@ export interface InstallationRecord {
   readonly customerId: string;
   readonly installationEpoch: number;
   readonly registrationStatus: 'REGISTERED' | 'RETIRED';
+  readonly hostBindingDigest?: string;
+  readonly replacesId?: string | null;
   readonly productKey: string;
   readonly productName: string;
-  readonly version: string;
+  readonly version: string | null;
   readonly agentStatus: 'ENROLLED' | 'REVOKED' | 'UNENROLLED';
   readonly currentHealth: CanonicalHealthState;
   readonly lastKnownHealth: CanonicalHealthState | null;
@@ -210,6 +214,7 @@ export interface FleetOverviewSummary {
   readonly degradedInstallations: number;
   readonly offlineInstallations: number;
   readonly staleInstallations: number;
+  readonly unknownInstallations: number;
   readonly healthPercentage: string;
   readonly connectivity24h: ConnectivitySeries;
   readonly connectivity7d: ConnectivitySeries;
@@ -222,8 +227,6 @@ export interface FleetOverviewSummary {
 /**
  * Atomic customer + initial site onboarding input aligned with
  * RegistryService.createSite(principal, site, customer).
- *
- * No standalone customer creation API exists in services/ops-api.
  */
 export interface CreateCustomerAndSiteInput {
   readonly customer: {
@@ -252,10 +255,72 @@ export interface CreateCustomerAndSiteResult {
   readonly mode: 'api' | 'dev-fixture';
 }
 
+export interface UpdateCustomerInput {
+  readonly status: CanonicalCustomerLifecycle;
+  readonly contractRef: string;
+  readonly supportTier: SupportTier;
+  readonly contactRef: string;
+  readonly approverRef: string;
+  readonly deploymentConstraint: string;
+}
+
+export interface CreateAdditionalSiteInput {
+  readonly customerId: string;
+  readonly siteCode: string;
+  readonly siteName: string;
+  readonly city: string;
+  readonly timezone: string;
+  readonly deploymentProfile: DeploymentProfile;
+  readonly connectivityProfile: ConnectivityProfile;
+  readonly maintenanceWindow: string;
+}
+
+export interface RegisterInstallationInput {
+  readonly siteId: string;
+  readonly installationId: string;
+  readonly productKey: 'zyposono-one' | 'zypodiagnostic-one';
+  readonly hostBindingDigest: string;
+  readonly replacesId?: string;
+}
+
+export type OperatorAccountStatus = 'ACTIVE' | 'INVITED' | 'DEACTIVATED';
+export type OperatorSessionStatus = 'ACTIVE' | 'NONE' | 'REVOKED';
+
+export interface OperatorAssignment {
+  readonly role: OperatorRoleCode;
+  readonly tenantId: string | null;
+  readonly tenantName: string;
+  readonly siteId: string | null;
+  readonly siteName: string | null;
+  readonly validUntil: string | null;
+}
+
+export interface OperatorAccountRecord {
+  readonly id: string;
+  readonly displayName: string;
+  readonly email: string;
+  readonly idpSubject: string;
+  readonly status: OperatorAccountStatus;
+  readonly sessionStatus: OperatorSessionStatus;
+  readonly mfaMethod: 'WEBAUTHN_PASSKEY' | 'PENDING_ENROLMENT';
+  readonly roles: readonly OperatorRoleCode[];
+  readonly assignments: readonly OperatorAssignment[];
+  readonly lastActiveAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface ProvisionOperatorInput {
+  readonly displayName: string;
+  readonly email: string;
+  readonly role: OperatorRoleCode;
+  readonly tenantScope: string;
+  readonly siteScope?: string;
+}
+
 export interface GlobalSearchResult {
   readonly id: string;
   readonly name: string;
   readonly meta: string;
-  readonly kind: 'Customer' | 'Site' | 'Installation';
+  readonly kind: 'Customer' | 'Site' | 'Installation' | 'Operator';
   readonly href: string;
 }

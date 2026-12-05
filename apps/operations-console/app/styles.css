@@ -1700,3 +1700,52 @@ dialog header {
   max-width: 640px;
   margin: 32px auto;
 }
+
+/* ==========================================================================
+   Batch 2 — Login-First Polish, Lifecycle Governance & Action Groups
+   ========================================================================== */
+.auth-topbar {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+}
+.auth-alert {
+  margin-top: 16px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12px;
+}
+.auth-alert-error {
+  background: var(--red-bg);
+  color: var(--red-fg);
+}
+.auth-alert-warn {
+  background: var(--amber-bg);
+  color: var(--amber-fg);
+}
+.auth-recovery {
+  margin-top: 8px;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.lifecycle-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 20px 20px;
+  flex-wrap: wrap;
+}
+.lifecycle-locked {
+  font-size: 12px;
+  color: var(--red-fg);
+  background: var(--red-bg);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+}

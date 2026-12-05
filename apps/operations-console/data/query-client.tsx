@@ -234,12 +234,7 @@ export function useQuery<T>(
     error: OperationsError | null;
     isFetching: boolean;
   }>(() => {
-    const entry = client.getEntry<T>(key);
-    return {
-      data: entry?.data,
-      error: entry?.error ?? null,
-      isFetching: enabled && entry?.data === undefined && !entry?.error,
-    };
+    return { data: undefined, error: null, isFetching: enabled };
   });
 
   const [reloadTick, setReloadTick] = useState(0);

@@ -1,14 +1,16 @@
 /**
- * Authentication and session state interfaces for ZypoOps One.
+ * Authentication, operator session, and least-privilege RBAC interfaces.
  *
- * Security & Governance boundary:
- * - Production identity provider integration is subject to OD05 / Q05 approval
- *   (managed OIDC + WebAuthn MFA).
- * - Never represent a mock or preview profile as authenticated.
- * - Never embed hardcoded administrator passwords or synthetic bearer tokens.
+ * Security & Governance boundaries:
+ * - Client-side permissions are UX controls only; server-side API authorization
+ *   and PostgreSQL RLS are the authoritative enforcement boundary.
+ * - Operator administration NEVER grants implicit Agent, Helper, or clinical permissions.
+ * - Production OIDC/WebAuthn integration awaits OD05 / Q05 approval.
+ * - Never represent an unverified or mock profile as authenticated.
  */
 
 export type OperatorRoleCode =
+  | 'operations_admin'
   | 'provisioner'
   | 'operator'
   | 'readonly_auditor';
@@ -16,15 +18,28 @@ export type OperatorRoleCode =
 export type Permission =
   | 'fleet:read'
   | 'customers:read'
-  | 'customers:onboard'
+  | 'customers:register'
+  | 'customers:manage'
   | 'sites:read'
+  | 'sites:manage'
   | 'installations:read'
+  | 'installations:manage'
   | 'deployments:read'
   | 'alerts:read'
-  | 'activity:read';
+  | 'activity:read'
+  | 'audit:read'
+  | 'operators:read'
+  | 'operators:manage'
+  // Future privileged permissions — kept unassigned until associated capabilities are authorised
+  | 'releases:manage'
+  | 'deployments:dispatch'
+  | 'approvals:execute'
+  | 'licensing:manage'
+  | 'support:manage';
 
 export type AuthStatus =
-  | 'unconfigured' // IAM provider not yet connected (pending OD05/Q05)
+  | 'loading'
+  | 'unconfigured'
   | 'unauthenticated'
   | 'authenticated'
   | 'expired';
@@ -43,15 +58,21 @@ export interface OperatorProfile {
 export interface SessionState {
   readonly status: AuthStatus;
   readonly isAuthenticated: boolean;
-  readonly isPreviewSession: boolean;
+  readonly isFixtureOptIn: boolean;
   readonly operator: OperatorProfile | null;
   readonly expiresAt: string | null;
   readonly iamDependencyNote: string;
 }
 
+export interface SignInResult {
+  readonly status: 'IAM_PENDING_APPROVAL' | 'REDIRECTING' | 'SERVICE_UNAVAILABLE';
+  readonly message: string;
+  readonly redirectUrl?: string;
+}
+
 export interface AuthAdapter {
   readonly providerName: string;
   readonly isConfigured: boolean;
-  beginOidcSignIn(email: string): Promise<{ status: 'IAM_PENDING_APPROVAL' | 'REDIRECTING'; message: string }>;
+  beginOidcSignIn(email: string, returnPath: string): Promise<SignInResult>;
   signOut(): Promise<void>;
 }

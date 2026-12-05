@@ -1,19 +1,92 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
-import { useAuth } from '../../auth';
-import { useDataLayer, validateLoginForm } from '../../data';
+/**
+ * ZypoOps One Enterprise Login Screen (Wave B).
+ *
+ * Rules:
+ * - Completely independent of the dashboard shell.
+ * - Delegates operator authentication to the approved OIDC/WebAuthn IdP
+ *   (no password collection, no hardcoded credentials, no fake login success).
+ * - Does NOT expose a public preview-access button in normal application mode.
+ * - Supports light/dark theme toggle, return-path preservation, session/error
+ *   reason handling, and account recovery guidance.
+ */
+
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  KeyRound,
+  Moon,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
+import { sanitizeReturnPath, useAuth } from '../../auth';
+import { validateLoginForm } from '../../data';
 import { Brand, Button, FormField, Input } from '../../components/ui';
 
-export function LoginScreen() {
-  const { adapter, session, resetPreviewState } = useAuth();
-  const { isFixtureMode } = useDataLayer();
+const THEME_PREF_KEY = 'zypoops-console.theme';
+
+const REASON_MESSAGES: Record<string, { tone: 'warning' | 'error'; text: string }> = {
+  expired: {
+    tone: 'warning',
+    text: 'Your operator session has expired. Sign in again with Zyposoft SSO to continue.',
+  },
+  invalid: {
+    tone: 'error',
+    text: 'Your previous session could not be verified. Sign in again to establish a fresh session.',
+  },
+  denied: {
+    tone: 'error',
+    text: 'Your account does not hold permission for the requested operations route.',
+  },
+  unavailable: {
+    tone: 'error',
+    text: 'The authentication service is temporarily unavailable. Retry shortly or contact Security Operations.',
+  },
+};
+
+export function LoginScreen({
+  nextPath = '/',
+  reason,
+}: {
+  nextPath?: string;
+  reason?: string;
+}) {
+  const { adapter, session } = useAuth();
   const [email, setEmail] = useState('');
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [statusBanner, setStatusBanner] = useState<{
+    tone: 'info' | 'error';
+    text: string;
+  } | null>(null);
+
+  const safeNext = sanitizeReturnPath(nextPath);
+  const reasonBanner = reason ? REASON_MESSAGES[reason] : undefined;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(THEME_PREF_KEY);
+      if (saved === 'dark' || saved === 'light') {
+        setTheme(saved);
+        document.documentElement.dataset.theme = saved;
+      }
+    } catch {
+      // Ignore unavailable UI preference storage.
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem(THEME_PREF_KEY, next);
+    } catch {
+      // Ignore unavailable UI preference storage.
+    }
+  }
 
   const errors = validateLoginForm({ email });
   const emailError = touched ? errors.email : undefined;
@@ -21,15 +94,22 @@ export function LoginScreen() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTouched(true);
-    setStatusMessage(null);
+    setStatusBanner(null);
     if (errors.email) {
       document.getElementById('operator-email')?.focus();
       return;
     }
     setSubmitting(true);
     try {
-      const result = await adapter.beginOidcSignIn(email);
-      setStatusMessage(result.message);
+      const result = await adapter.beginOidcSignIn(email, safeNext);
+      if (result.status === 'REDIRECTING' && result.redirectUrl) {
+        window.location.assign(result.redirectUrl);
+        return;
+      }
+      setStatusBanner({
+        tone: result.status === 'SERVICE_UNAVAILABLE' ? 'error' : 'info',
+        text: result.message,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -37,6 +117,19 @@ export function LoginScreen() {
 
   return (
     <div className="auth-stage">
+      <div className="auth-topbar">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={toggleTheme}
+          aria-label={
+            'Switch to ' + (theme === 'light' ? 'dark' : 'light') + ' theme'
+          }
+        >
+          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+        </button>
+      </div>
+
       <div className="auth-card">
         <div className="auth-brand">
           <Brand href="/login" />
@@ -45,10 +138,23 @@ export function LoginScreen() {
         <header className="auth-header">
           <h1>Sign in to Operations Console</h1>
           <p>
-            Internal Zyposoft operations workspace for site lifecycle,
-            deployments and fleet health.
+            Authorised Zyposoft operations portal for customer lifecycle, site
+            provisioning and fleet health.
           </p>
         </header>
+
+        {reasonBanner && (
+          <div
+            className={
+              'auth-alert ' +
+              (reasonBanner.tone === 'error' ? 'auth-alert-error' : 'auth-alert-warn')
+            }
+            role="alert"
+          >
+            <AlertCircle size={16} aria-hidden="true" />
+            <p>{reasonBanner.text}</p>
+          </div>
+        )}
 
         <form className="auth-form" noValidate onSubmit={handleSubmit}>
           <FormField
@@ -80,33 +186,41 @@ export function LoginScreen() {
             icon={<KeyRound size={16} />}
             className="auth-submit"
           >
-            Continue with Zyposoft SSO
+            {submitting
+              ? 'Verifying identity provider…'
+              : 'Continue with Zyposoft SSO'}
           </Button>
         </form>
 
-        {statusMessage && (
-          <div className="auth-notice" role="status">
-            <ShieldCheck size={16} aria-hidden="true" />
-            <p>{statusMessage}</p>
+        {statusBanner && (
+          <div
+            className={
+              statusBanner.tone === 'error'
+                ? 'auth-alert auth-alert-error'
+                : 'auth-notice'
+            }
+            role={statusBanner.tone === 'error' ? 'alert' : 'status'}
+          >
+            {statusBanner.tone === 'error' ? (
+              <AlertCircle size={16} aria-hidden="true" />
+            ) : (
+              <ShieldCheck size={16} aria-hidden="true" />
+            )}
+            <p>{statusBanner.text}</p>
           </div>
         )}
 
         <div className="auth-boundary">
+          <p>
+            <strong>Identity provider:</strong> {adapter.providerName}
+          </p>
           <p>{session.iamDependencyNote}</p>
+          <p className="auth-recovery">
+            Account recovery: Lost WebAuthn passkeys or locked operator accounts
+            require break-glass recovery through Zyposoft Security Operations
+            (OD05 / Q05).
+          </p>
         </div>
-
-        {isFixtureMode && (
-          <div className="auth-preview-action">
-            <Link
-              href="/"
-              className="text-link"
-              onClick={() => resetPreviewState()}
-            >
-              Continue in unauthenticated dev fixture preview{' '}
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-        )}
       </div>
     </div>
   );

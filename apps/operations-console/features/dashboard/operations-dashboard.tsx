@@ -15,6 +15,7 @@ import {
   KeyRound,
   MapPin,
   Package,
+  Plus,
   Radio,
   WifiOff,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import type {
 import { useOperationsApi, useQuery } from '../../data';
 import {
   DataTable,
+  EmptyState,
   ErrorState,
   IconTile,
   PageHeader,
@@ -45,6 +47,19 @@ function ConnectivityCard({
   const [period, setPeriod] = useState<'24h' | '7d'>('24h');
   const active = period === '24h' ? series24h : series7d;
   const values = active.points;
+
+  if (values.length === 0) {
+    return (
+      <section className="panel">
+        <PanelHeader title="Fleet connectivity" />
+        <EmptyState
+          title="No historical telemetry yet"
+          description="Connectivity history will populate once enrolled Site Agents submit signed MC-07 health samples."
+        />
+      </section>
+    );
+  }
+
   const points = values.map((v, i) => [
     (i / Math.max(1, values.length - 1)) * 590 + 2,
     ((128 - v) / 24) * 92 + 5,
@@ -283,6 +298,11 @@ export function OperationsDashboard() {
   }
 
   const data = overview.data;
+  const isFreshDatabase =
+    data.totalCustomers === 0 &&
+    data.totalSites === 0 &&
+    data.totalInstallations === 0;
+
   const metrics = [
     {
       title: 'Total customers',
@@ -297,7 +317,10 @@ export function OperationsDashboard() {
       value: data.totalSites,
       icon: MapPin,
       tone: 'purple',
-      note: `Across ${data.regionCount} regions`,
+      note:
+        data.totalSites > 0
+          ? `Across ${data.regionCount} regions`
+          : 'No sites registered yet',
       href: '/sites',
     },
     {
@@ -305,15 +328,22 @@ export function OperationsDashboard() {
       value: data.totalInstallations,
       icon: Cpu,
       tone: 'teal',
-      note: `${data.deployedProductCount} deployed products`,
+      note:
+        data.totalInstallations > 0
+          ? `${data.deployedProductCount} deployed products`
+          : '0 registered installations',
       href: '/installations',
     },
     {
       title: 'Installation health',
-      value: `${data.healthPercentage}%`,
+      value:
+        data.totalInstallations > 0 ? `${data.healthPercentage}%` : '—',
       icon: HeartPulse,
       tone: 'green',
-      note: `${data.healthyInstallations} verified healthy`,
+      note:
+        data.totalInstallations > 0
+          ? `${data.healthyInstallations} verified healthy`
+          : 'Awaiting enrolled telemetry',
       href: '/installations?filter=Healthy',
     },
   ];
@@ -347,68 +377,112 @@ export function OperationsDashboard() {
         ))}
       </div>
 
-      <div className="dashboard-grid">
-        <ConnectivityCard
-          series24h={data.connectivity24h}
-          series7d={data.connectivity7d}
-        />
+      {isFreshDatabase ? (
+        <section className="panel">
+          <EmptyState
+            title="Welcome to ZypoOps One"
+            description="No customers, sites, or installations exist in this database yet. Start by onboarding your first customer organisation and initial site."
+          >
+            <Link href="/customers/new" className="button primary">
+              <Plus size={15} />
+              Onboard first customer
+            </Link>
+          </EmptyState>
+        </section>
+      ) : (
+        <div className="dashboard-grid">
+          <ConnectivityCard
+            series24h={data.connectivity24h}
+            series7d={data.connectivity7d}
+          />
 
-        <section className="panel attention">
-          <div className="panel-head">
-            <div className="title-with-icon">
-              <span className="signal-mark" />
-              <h2>Needs attention</h2>
+          <section className="panel attention">
+            <div className="panel-head">
+              <div className="title-with-icon">
+                <span className="signal-mark" />
+                <h2>Needs attention</h2>
+              </div>
+              <span className="count-pill">{data.alerts.length}</span>
             </div>
-            <span className="count-pill">{data.alerts.length}</span>
-          </div>
-          <AlertList alerts={data.alerts} />
-          <Link className="panel-foot" href="/alerts">
-            Open alert centre <ArrowRight size={14} />
-          </Link>
-        </section>
+            <AlertList alerts={data.alerts} />
+            <Link className="panel-foot" href="/alerts">
+              Open alert centre <ArrowRight size={14} />
+            </Link>
+          </section>
 
-        <section className="panel deploy-panel">
-          <PanelHeader title="Deployment overview" href="/deployments" />
-          <DeploymentRowsTable deployments={data.recentDeployments} limit={4} />
-        </section>
+          <section className="panel deploy-panel">
+            <PanelHeader title="Deployment overview" href="/deployments" />
+            {data.recentDeployments.length > 0 ? (
+              <DeploymentRowsTable
+                deployments={data.recentDeployments}
+                limit={4}
+              />
+            ) : (
+              <EmptyState
+                title="No deployments yet"
+                description="Verified deployment jobs will appear here."
+              />
+            )}
+          </section>
 
-        <section className="panel licence-panel">
-          <PanelHeader
-            title="Licence expiries"
-            href="/installations?filter=Expiring"
-          />
-          <div className="licence-note">
-            <Clock3 size={14} />
-            Next 30 days
-          </div>
-          <div className="licence-list">
-            {data.expiringEntitlements.map((inst) => (
-              <Link key={inst.id} href={`/sites/${inst.siteId}#${inst.id}`}>
-                <div>
-                  <strong>{inst.siteName}</strong>
-                  <small>{inst.productName}</small>
-                </div>
-                <span
-                  className={
-                    'due ' + (inst.entitlement.daysRemaining < 7 ? 'urgent' : '')
-                  }
-                >
-                  {inst.entitlement.daysRemaining} days
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
+          <section className="panel licence-panel">
+            <PanelHeader
+              title="Licence expiries"
+              href="/installations?filter=Expiring"
+            />
+            <div className="licence-note">
+              <Clock3 size={14} />
+              Next 30 days
+            </div>
+            {data.expiringEntitlements.length > 0 ? (
+              <div className="licence-list">
+                {data.expiringEntitlements.map((inst) => (
+                  <Link
+                    key={inst.id}
+                    href={`/sites/${inst.siteId}#${inst.id}`}
+                  >
+                    <div>
+                      <strong>{inst.siteName}</strong>
+                      <small>{inst.productName}</small>
+                    </div>
+                    <span
+                      className={
+                        'due ' +
+                        ((inst.entitlement.daysRemaining ?? 99) < 7
+                          ? 'urgent'
+                          : '')
+                      }
+                    >
+                      {inst.entitlement.daysRemaining} days
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No licences expiring soon"
+                description="No assigned entitlements expire within the next 30 days."
+              />
+            )}
+          </section>
 
-        <section className="panel full">
-          <PanelHeader
-            title="Recent activity"
-            href="/activity"
-            label="Activity log"
-          />
-          <ActivityRowsList items={data.recentActivity} limit={3} />
-        </section>
-      </div>
+          <section className="panel full">
+            <PanelHeader
+              title="Recent activity"
+              href="/activity"
+              label="Activity log"
+            />
+            {data.recentActivity.length > 0 ? (
+              <ActivityRowsList items={data.recentActivity} limit={3} />
+            ) : (
+              <EmptyState
+                title="No operational activity yet"
+                description="Audited events will appear here."
+              />
+            )}
+          </section>
+        </div>
+      )}
 
       <div className="snapshot-note">
         <CircleCheck size={13} /> Fleet snapshot · {data.snapshotDate},{' '}

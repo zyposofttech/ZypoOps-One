@@ -4,14 +4,16 @@
  * Governance boundary:
  * - services/ops-api currently exposes internal NestJS application-context services,
  *   not an approved production HTTP ingress.
- * - Do NOT invent live HTTP endpoints or enable restricted management ingress.
- * - When running in 'api' mode without an approved HTTP adapter, fail closed with
- *   OperationsError('TRANSPORT_DISCONNECTED' | 'ADAPTER_NOT_APPROVED') rather than
- *   silently falling back to synthetic fixtures.
+ * - When NEXT_PUBLIC_ZYPOOPS_API_BASE_URL is unset, every operation fails closed
+ *   with OperationsError('TRANSPORT_DISCONNECTED') rather than silently falling back
+ *   to synthetic fixtures.
+ * - Privileged dispatch, configuration apply, certificate issuance, and remote
+ *   execution are explicitly excluded from this Batch 2 client.
  */
 
 import type { AppConfig } from '../config/app-config';
 import type {
+  CreateAdditionalSiteInput,
   CreateCustomerAndSiteInput,
   CreateCustomerAndSiteResult,
   CustomerRecord,
@@ -21,8 +23,13 @@ import type {
   GlobalSearchResult,
   InstallationRecord,
   OperationalActivityRecord,
+  OperatorAccountRecord,
+  OperatorAccountStatus,
   ProductSummary,
+  ProvisionOperatorInput,
+  RegisterInstallationInput,
   SiteRecord,
+  UpdateCustomerInput,
 } from './domain';
 import { OperationsError, toOperationsError } from './errors';
 import type { PageQuery, PaginatedResult } from './pagination';
@@ -44,12 +51,22 @@ export interface OperationsApiClient {
   getCustomerById(
     customerId: string,
     options?: RequestOptions,
-  ): Promise<{ customer: CustomerRecord; sites: readonly SiteRecord[] }>;
+  ): Promise<{
+    customer: CustomerRecord;
+    sites: readonly SiteRecord[];
+    activity: readonly OperationalActivityRecord[];
+  }>;
 
   createCustomerWithInitialSite(
     input: CreateCustomerAndSiteInput,
     options?: RequestOptions,
   ): Promise<CreateCustomerAndSiteResult>;
+
+  updateCustomer(
+    customerId: string,
+    input: UpdateCustomerInput,
+    options?: RequestOptions,
+  ): Promise<CustomerRecord>;
 
   listSites(
     query?: PageQuery,
@@ -65,10 +82,30 @@ export interface OperationsApiClient {
     installations: readonly InstallationRecord[];
   }>;
 
+  createSiteForCustomer(
+    input: CreateAdditionalSiteInput,
+    options?: RequestOptions,
+  ): Promise<SiteRecord>;
+
   listInstallations(
     query?: PageQuery,
     options?: RequestOptions,
   ): Promise<PaginatedResult<InstallationRecord>>;
+
+  getInstallationById(
+    installationId: string,
+    options?: RequestOptions,
+  ): Promise<{
+    installation: InstallationRecord;
+    site: SiteRecord;
+    customer: CustomerRecord;
+    history: readonly OperationalActivityRecord[];
+  }>;
+
+  registerInstallation(
+    input: RegisterInstallationInput,
+    options?: RequestOptions,
+  ): Promise<InstallationRecord>;
 
   listProducts(options?: RequestOptions): Promise<readonly ProductSummary[]>;
 
@@ -82,86 +119,59 @@ export interface OperationsApiClient {
     options?: RequestOptions,
   ): Promise<readonly OperationalActivityRecord[]>;
 
+  listOperators(
+    query?: PageQuery,
+    options?: RequestOptions,
+  ): Promise<PaginatedResult<OperatorAccountRecord>>;
+
+  getOperatorById(
+    operatorId: string,
+    options?: RequestOptions,
+  ): Promise<{
+    operator: OperatorAccountRecord;
+    activity: readonly OperationalActivityRecord[];
+  }>;
+
+  provisionOperator(
+    input: ProvisionOperatorInput,
+    options?: RequestOptions,
+  ): Promise<OperatorAccountRecord>;
+
+  updateOperatorStatus(
+    operatorId: string,
+    status: OperatorAccountStatus,
+    options?: RequestOptions,
+  ): Promise<OperatorAccountRecord>;
+
+  revokeOperatorSessions(
+    operatorId: string,
+    options?: RequestOptions,
+  ): Promise<OperatorAccountRecord>;
+
   searchWorkspace(
     term: string,
     options?: RequestOptions,
   ): Promise<readonly GlobalSearchResult[]>;
 }
 
-/**
- * Capability classification distinguishing backend-supported operations,
- * required read-model projections, future HTTP adapters, and approval-gated items.
- */
-export type CapabilityCategory =
-  | 'EXISTING_BACKEND_SERVICE'
-  | 'REQUIRED_READ_MODEL_PROJECTION'
-  | 'REQUIRED_FUTURE_HTTP_ADAPTER'
-  | 'OUTSTANDING_APPROVAL_REQUIRED';
-
-export interface BackendCapabilityDescriptor {
-  readonly operation: string;
-  readonly category: CapabilityCategory;
-  readonly backendReference: string;
-  readonly dependency: string;
+function buildQueryString(query?: PageQuery): string {
+  if (!query) return '';
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set('page', String(query.page));
+  if (query.pageSize !== undefined) params.set('pageSize', String(query.pageSize));
+  if (query.cursor) params.set('cursor', query.cursor);
+  if (query.search) params.set('search', query.search);
+  if (query.filter) params.set('filter', query.filter);
+  if (query.sortBy) params.set('sortBy', query.sortBy);
+  if (query.sortDirection) params.set('sortDirection', query.sortDirection);
+  const str = params.toString();
+  return str ? `?${str}` : '';
 }
 
-export const BACKEND_CAPABILITY_MATRIX: readonly BackendCapabilityDescriptor[] =
-  [
-    {
-      operation: 'createCustomerWithInitialSite',
-      category: 'EXISTING_BACKEND_SERVICE',
-      backendReference: 'RegistryService.createSite (atomic tenant + legal entity + site)',
-      dependency: 'Requires P3 HTTP provisioning adapter + OD05 operator IAM',
-    },
-    {
-      operation: 'getSiteById / scoped inventory',
-      category: 'EXISTING_BACKEND_SERVICE',
-      backendReference: 'RegistryService.inventory (single-site cursor 1-100)',
-      dependency: 'Requires P3 HTTP read adapter + OD05 tenant/site scoping',
-    },
-    {
-      operation: 'getInstallationHealth / entitlement',
-      category: 'EXISTING_BACKEND_SERVICE',
-      backendReference: 'EvidenceService.status (components[], freshness, entitlement)',
-      dependency: 'Requires P3 HTTP read adapter + redaction boundary',
-    },
-    {
-      operation: 'listActivity (per-site audit trail)',
-      category: 'EXISTING_BACKEND_SERVICE',
-      backendReference: 'OnboardingService.history (hash-chained audit cursor 1-100)',
-      dependency: 'Requires P3 HTTP read adapter + cross-site projection for fleet view',
-    },
-    {
-      operation: 'getFleetOverview / listCustomers / listSites / listInstallations',
-      category: 'REQUIRED_READ_MODEL_PROJECTION',
-      backendReference: 'Cross-site fleet list & pagination (deferred to Sprint 4 scope)',
-      dependency: 'Sprint 4 acceptance gate + RLS-safe fleet read-model endpoints',
-    },
-    {
-      operation: 'listDeployments / listAlerts / searchWorkspace',
-      category: 'REQUIRED_FUTURE_HTTP_ADAPTER',
-      backendReference: 'JobService.deliveryStatus + EvidenceService.status aggregations',
-      dependency: 'Sprint 4 HTTP presentation adapters with redaction',
-    },
-    {
-      operation: 'Operator authentication & session management',
-      category: 'OUTSTANDING_APPROVAL_REQUIRED',
-      backendReference: 'SyntheticContext.authenticate is test-only (NODE_ENV=test)',
-      dependency: 'OD05 / Q05 managed OIDC + WebAuthn IdP & break-glass approval',
-    },
-    {
-      operation: 'Site ownership transfer / EXITED reactivation / LOCAL-01 config apply',
-      category: 'OUTSTANDING_APPROVAL_REQUIRED',
-      backendReference:
-        'SIGNED_TRANSFER_CEREMONY_REQUIRED / LIFECYCLE_APPROVAL_REQUIRED / JOINT_LOCAL01_APPROVAL_REQUIRED',
-      dependency: 'OD01–OD08, Q01–Q07 & Sprint 4 independent acceptance gate',
-    },
-  ];
-
 /**
- * Controlled HTTP transport boundary.
- * Fails closed with structured OperationsError whenever an approved HTTP API
- * gateway is not configured or returns an error.
+ * Controlled HTTP transport boundary wired to canonical Batch 2 /api/v1/* endpoints.
+ * Fails closed with OperationsError('TRANSPORT_DISCONNECTED') whenever
+ * NEXT_PUBLIC_ZYPOOPS_API_BASE_URL is not configured.
  */
 export class HttpOperationsApiClient implements OperationsApiClient {
   readonly mode = 'api' as const;
@@ -171,26 +181,18 @@ export class HttpOperationsApiClient implements OperationsApiClient {
     this.config = config;
   }
 
-  private disconnectedError(operation: string, dependency: string): OperationsError {
-    return new OperationsError({
-      code: this.config.apiBaseUrl ? 'ADAPTER_NOT_APPROVED' : 'TRANSPORT_DISCONNECTED',
-      message: this.config.apiBaseUrl
-        ? `The ${operation} HTTP adapter is not yet connected to an authorised Operations API.`
-        : 'The Operations API service is currently disconnected. No authorised HTTP transport is configured for this environment.',
-      retryable: true,
-      dependency,
-    });
-  }
-
   protected async requestJson<T>(
     path: string,
     init: RequestInit & { signal?: AbortSignal } = {},
   ): Promise<T> {
     if (!this.config.apiBaseUrl) {
-      throw this.disconnectedError(
-        path,
-        'Configure NEXT_PUBLIC_ZYPOOPS_API_BASE_URL after P2/P3 HTTP ingress approval (OD05/Q05).',
-      );
+      throw new OperationsError({
+        code: 'TRANSPORT_DISCONNECTED',
+        message:
+          'The Operations API service is currently disconnected. Configure an authorised HTTP gateway after OD05/Q05 and Sprint 4 integration approval.',
+        retryable: true,
+        dependency: 'NEXT_PUBLIC_ZYPOOPS_API_BASE_URL + OD05 / Sprint 4 HTTP adapter',
+      });
     }
 
     const controller = new AbortController();
@@ -215,6 +217,7 @@ export class HttpOperationsApiClient implements OperationsApiClient {
           code?: string;
           message?: string;
           correlationId?: string;
+          fieldErrors?: Record<string, string>;
         } | null;
 
         throw new OperationsError({
@@ -232,6 +235,7 @@ export class HttpOperationsApiClient implements OperationsApiClient {
           retryable: response.status >= 500 || response.status === 429,
           status: response.status,
           correlationId: body?.correlationId,
+          fieldErrors: body?.fieldErrors,
         });
       }
 
@@ -251,94 +255,194 @@ export class HttpOperationsApiClient implements OperationsApiClient {
     }
   }
 
-  async getFleetOverview(): Promise<FleetOverviewSummary> {
-    throw this.disconnectedError(
-      'fleet overview',
-      'Sprint 4 read-model projection & OD05 operator IAM',
+  getFleetOverview(options?: RequestOptions) {
+    return this.requestJson<FleetOverviewSummary>('/api/v1/fleet/overview', {
+      signal: options?.signal,
+    });
+  }
+
+  listCustomers(query?: PageQuery, options?: RequestOptions) {
+    return this.requestJson<PaginatedResult<CustomerRecord>>(
+      `/api/v1/customers${buildQueryString(query)}`,
+      { signal: options?.signal },
     );
   }
 
-  async listCustomers(): Promise<PaginatedResult<CustomerRecord>> {
-    throw this.disconnectedError(
-      'customer directory',
-      'Sprint 4 fleet customer projection & OD05 operator IAM',
+  getCustomerById(customerId: string, options?: RequestOptions) {
+    return this.requestJson<{
+      customer: CustomerRecord;
+      sites: readonly SiteRecord[];
+      activity: readonly OperationalActivityRecord[];
+    }>(`/api/v1/customers/${encodeURIComponent(customerId)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  createCustomerWithInitialSite(
+    input: CreateCustomerAndSiteInput,
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<CreateCustomerAndSiteResult>(
+      '/api/v1/provisioning/customers-with-site',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
     );
   }
 
-  async getCustomerById(): Promise<{
-    customer: CustomerRecord;
-    sites: readonly SiteRecord[];
-  }> {
-    throw this.disconnectedError(
-      'customer detail',
-      'P3 RegistryService.inventory HTTP adapter & OD05 operator IAM',
+  updateCustomer(
+    customerId: string,
+    input: UpdateCustomerInput,
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<CustomerRecord>(
+      `/api/v1/customers/${encodeURIComponent(customerId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
     );
   }
 
-  async createCustomerWithInitialSite(): Promise<CreateCustomerAndSiteResult> {
-    throw this.disconnectedError(
-      'customer and initial site onboarding',
-      'P3 RegistryService.createSite HTTP adapter & OD05 operator IAM',
+  listSites(query?: PageQuery, options?: RequestOptions) {
+    return this.requestJson<PaginatedResult<SiteRecord>>(
+      `/api/v1/sites${buildQueryString(query)}`,
+      { signal: options?.signal },
     );
   }
 
-  async listSites(): Promise<PaginatedResult<SiteRecord>> {
-    throw this.disconnectedError(
-      'site directory',
-      'Sprint 4 fleet site projection & OD05 operator IAM',
+  getSiteById(siteId: string, options?: RequestOptions) {
+    return this.requestJson<{
+      site: SiteRecord;
+      customer: CustomerRecord;
+      installations: readonly InstallationRecord[];
+    }>(`/api/v1/sites/${encodeURIComponent(siteId)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  createSiteForCustomer(
+    input: CreateAdditionalSiteInput,
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<SiteRecord>('/api/v1/sites', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  listInstallations(query?: PageQuery, options?: RequestOptions) {
+    return this.requestJson<PaginatedResult<InstallationRecord>>(
+      `/api/v1/installations${buildQueryString(query)}`,
+      { signal: options?.signal },
     );
   }
 
-  async getSiteById(): Promise<{
-    site: SiteRecord;
-    customer: CustomerRecord;
-    installations: readonly InstallationRecord[];
-  }> {
-    throw this.disconnectedError(
-      'site detail',
-      'P3 RegistryService.inventory HTTP adapter & OD05 operator IAM',
+  getInstallationById(installationId: string, options?: RequestOptions) {
+    return this.requestJson<{
+      installation: InstallationRecord;
+      site: SiteRecord;
+      customer: CustomerRecord;
+      history: readonly OperationalActivityRecord[];
+    }>(`/api/v1/installations/${encodeURIComponent(installationId)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  registerInstallation(
+    input: RegisterInstallationInput,
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<InstallationRecord>('/api/v1/installations', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  listProducts(options?: RequestOptions) {
+    return this.requestJson<readonly ProductSummary[]>('/api/v1/products', {
+      signal: options?.signal,
+    });
+  }
+
+  listDeployments(options?: RequestOptions) {
+    return this.requestJson<readonly DeploymentStatusRecord[]>(
+      '/api/v1/deployments',
+      { signal: options?.signal },
     );
   }
 
-  async listInstallations(): Promise<PaginatedResult<InstallationRecord>> {
-    throw this.disconnectedError(
-      'installation inventory',
-      'Sprint 4 installation projection & EvidenceService.status adapter',
+  listAlerts(options?: RequestOptions) {
+    return this.requestJson<readonly FleetAlertGroup[]>('/api/v1/alerts', {
+      signal: options?.signal,
+    });
+  }
+
+  listActivity(options?: RequestOptions) {
+    return this.requestJson<readonly OperationalActivityRecord[]>(
+      '/api/v1/activity',
+      { signal: options?.signal },
     );
   }
 
-  async listProducts(): Promise<readonly ProductSummary[]> {
-    throw this.disconnectedError(
-      'product catalogue',
-      'CatalogueService HTTP read adapter',
+  listOperators(query?: PageQuery, options?: RequestOptions) {
+    return this.requestJson<PaginatedResult<OperatorAccountRecord>>(
+      `/api/v1/operators${buildQueryString(query)}`,
+      { signal: options?.signal },
     );
   }
 
-  async listDeployments(): Promise<readonly DeploymentStatusRecord[]> {
-    throw this.disconnectedError(
-      'deployment overview',
-      'JobService.deliveryStatus fleet adapter',
+  getOperatorById(operatorId: string, options?: RequestOptions) {
+    return this.requestJson<{
+      operator: OperatorAccountRecord;
+      activity: readonly OperationalActivityRecord[];
+    }>(`/api/v1/operators/${encodeURIComponent(operatorId)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  provisionOperator(input: ProvisionOperatorInput, options?: RequestOptions) {
+    return this.requestJson<OperatorAccountRecord>('/api/v1/operators', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  updateOperatorStatus(
+    operatorId: string,
+    status: OperatorAccountStatus,
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<OperatorAccountRecord>(
+      `/api/v1/operators/${encodeURIComponent(operatorId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+        signal: options?.signal,
+      },
     );
   }
 
-  async listAlerts(): Promise<readonly FleetAlertGroup[]> {
-    throw this.disconnectedError(
-      'alert centre',
-      'Sprint 4 fleet health & entitlement alert aggregation',
+  revokeOperatorSessions(operatorId: string, options?: RequestOptions) {
+    return this.requestJson<OperatorAccountRecord>(
+      `/api/v1/operators/${encodeURIComponent(operatorId)}/revoke-sessions`,
+      {
+        method: 'POST',
+        signal: options?.signal,
+      },
     );
   }
 
-  async listActivity(): Promise<readonly OperationalActivityRecord[]> {
-    throw this.disconnectedError(
-      'operational activity',
-      'OnboardingService.history HTTP adapter',
-    );
-  }
-
-  async searchWorkspace(): Promise<readonly GlobalSearchResult[]> {
-    throw this.disconnectedError(
-      'workspace search',
-      'Sprint 4 fleet search read-model adapter',
+  searchWorkspace(term: string, options?: RequestOptions) {
+    return this.requestJson<readonly GlobalSearchResult[]>(
+      `/api/v1/search?q=${encodeURIComponent(term)}`,
+      { signal: options?.signal },
     );
   }
 }

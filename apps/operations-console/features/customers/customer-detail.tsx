@@ -1,9 +1,19 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, MapPin } from 'lucide-react';
-import { useOperationsApi, useQuery } from '../../data';
+import { ArrowLeft, MapPin, Plus } from 'lucide-react';
+import { hasPermission, useAuth } from '../../auth';
+import type { CanonicalCustomerLifecycle } from '../../contracts';
 import {
+  useMutation,
+  useOperationsApi,
+  useQuery,
+  useQueryClient,
+} from '../../data';
+import {
+  Button,
+  ConfirmationDialog,
   DataTable,
   DetailPanel,
   EmptyState,
@@ -13,7 +23,9 @@ import {
   PanelHeader,
   Skeleton,
   StatusBadge,
+  useToast,
 } from '../../components/ui';
+import { ActivityRowsList } from '../dashboard/operations-dashboard';
 
 function siteHealthLabel(health: string): string {
   if (health === 'DOWN') return 'Offline';
@@ -25,8 +37,44 @@ function siteHealthLabel(health: string): string {
 
 export function CustomerDetail({ id }: { id: string }) {
   const api = useOperationsApi();
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
+  const [pendingStatus, setPendingStatus] =
+    useState<CanonicalCustomerLifecycle | null>(null);
+
   const query = useQuery(['customers', 'detail', id], (signal) =>
     api.getCustomerById(id, { signal }),
+  );
+
+  const lifecycleMutation = useMutation(
+    (nextStatus: CanonicalCustomerLifecycle, signal) => {
+      const c = query.data!.customer;
+      return api.updateCustomer(
+        c.id,
+        {
+          status: nextStatus,
+          contractRef: c.contractRef,
+          supportTier: c.supportTier,
+          contactRef: c.contactRef,
+          approverRef: c.approverRef,
+          deploymentConstraint: c.deploymentConstraint,
+        },
+        { signal },
+      );
+    },
+    {
+      onSuccess: (updated) => {
+        queryClient.invalidateQueries(['customers']);
+        queryClient.invalidateQueries(['fleet']);
+        setPendingStatus(null);
+        notify({
+          title: 'Customer lifecycle updated',
+          description: `${updated.legalName} is now ${updated.canonicalLifecycle}.`,
+          tone: 'success',
+        });
+      },
+    },
   );
 
   if (query.isLoading) {
@@ -55,7 +103,10 @@ export function CustomerDetail({ id }: { id: string }) {
     );
   }
 
-  const { customer, sites } = query.data;
+  const { customer, sites, activity } = query.data;
+  const canManageCustomer = hasPermission(session, 'customers:manage');
+  const canManageSites = hasPermission(session, 'sites:manage');
+  const totalInstallations = sites.reduce((acc, s) => acc + s.installationCount, 0);
 
   return (
     <>
@@ -67,7 +118,20 @@ export function CustomerDetail({ id }: { id: string }) {
       <PageHeader
         title={customer.legalName}
         description={`${customer.id} · Canonical lifecycle: ${customer.canonicalLifecycle}`}
-        action={<StatusBadge value={customer.lifecycle} />}
+        action={
+          <div className="header-actions">
+            <StatusBadge value={customer.lifecycle} />
+            {canManageSites && customer.canonicalLifecycle !== 'EXITED' && (
+              <Link
+                href={`/sites/new?customerId=${encodeURIComponent(customer.id)}`}
+                className="button primary"
+              >
+                <Plus size={15} />
+                Register site
+              </Link>
+            )}
+          </div>
+        }
       />
 
       <DetailPanel
@@ -80,8 +144,52 @@ export function CustomerDetail({ id }: { id: string }) {
           ['Approver reference', customer.approverRef],
           ['Deployment constraint', customer.deploymentConstraint],
           ['Registered sites', String(sites.length)],
+          ['Registered installations', String(totalInstallations)],
         ]}
       />
+
+      {canManageCustomer && (
+        <section className="panel spaced">
+          <PanelHeader
+            title="Lifecycle governance"
+            note="ACTIVE and SUSPENDED_FOR_ONBOARDING may transition between each other or exit. EXITED preserves history and requires formal approval to reactivate (LIFECYCLE_APPROVAL_REQUIRED)."
+          />
+          <div className="lifecycle-bar">
+            {customer.canonicalLifecycle === 'EXITED' ? (
+              <span className="lifecycle-locked">
+                This customer is EXITED. Reactivation is blocked in the UI and
+                requires an approved lifecycle ceremony
+                (LIFECYCLE_APPROVAL_REQUIRED).
+              </span>
+            ) : (
+              <>
+                {customer.canonicalLifecycle !== 'ACTIVE' && (
+                  <Button
+                    variant="primary"
+                    onClick={() => setPendingStatus('ACTIVE')}
+                  >
+                    Mark ACTIVE
+                  </Button>
+                )}
+                {customer.canonicalLifecycle !== 'SUSPENDED_FOR_ONBOARDING' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setPendingStatus('SUSPENDED_FOR_ONBOARDING')}
+                  >
+                    Suspend for onboarding
+                  </Button>
+                )}
+                <Button
+                  variant="danger"
+                  onClick={() => setPendingStatus('EXITED')}
+                >
+                  Mark EXITED
+                </Button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="panel spaced">
         <PanelHeader title="Registered sites" />
@@ -119,6 +227,34 @@ export function CustomerDetail({ id }: { id: string }) {
           />
         )}
       </section>
+
+      <section className="panel spaced">
+        <PanelHeader title="Scoped operational activity" />
+        {activity.length > 0 ? (
+          <ActivityRowsList items={activity} />
+        ) : (
+          <EmptyState
+            title="No operational activity yet"
+            description="Audited events for this customer's sites will appear here."
+          />
+        )}
+      </section>
+
+      {pendingStatus && (
+        <ConfirmationDialog
+          title={`Transition customer to ${pendingStatus}`}
+          description={
+            pendingStatus === 'EXITED'
+              ? `Marking ${customer.legalName} as EXITED preserves all installations and evidence. Reactivation later requires formal approval (LIFECYCLE_APPROVAL_REQUIRED).`
+              : `Update ${customer.legalName} lifecycle state to ${pendingStatus}?`
+          }
+          confirmLabel={`Confirm ${pendingStatus}`}
+          destructive={pendingStatus === 'EXITED'}
+          loading={lifecycleMutation.isPending}
+          onCancel={() => setPendingStatus(null)}
+          onConfirm={() => void lifecycleMutation.mutateAsync(pendingStatus)}
+        />
+      )}
     </>
   );
 }

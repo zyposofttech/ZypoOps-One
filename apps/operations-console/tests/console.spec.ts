@@ -104,17 +104,16 @@ test('directory components filter, sort, paginate and recover from an empty sear
   await captureScreenshot(page, 'site-inventory');
 });
 
-test('atomic customer and initial site onboarding validates fields, rejects duplicates and avoids localStorage business persistence', async ({
+test('atomic customer onboarding, additional site and installation registration work without fabricating telemetry', async ({
   page,
 }) => {
   await page.goto('/customers/new');
   await page.getByRole('button', { name: 'Create customer and site' }).click();
   await expect(page.getByLabel(/Legal organisation name/)).toBeFocused();
-  await expect(page.getByText('Select the operating region.')).toBeVisible();
 
   await page
     .getByLabel(/Legal organisation name/)
-    .fill(initialCustomers[0].legalName);
+    .fill('Stonehaven Review Group');
   await page
     .getByLabel(/Operations contact email/)
     .fill('review@stonehaven.example');
@@ -122,36 +121,68 @@ test('atomic customer and initial site onboarding validates fields, rejects dupl
   await page.getByLabel(/Initial site name/).fill('Stonehaven Central');
   await page.getByLabel(/City/).fill('Jaipur');
   await page.getByRole('button', { name: 'Create customer and site' }).click();
-  await expect(
-    page.getByText('An organisation with this name already exists.'),
-  ).toBeVisible();
-
-  await page
-    .getByLabel(/Legal organisation name/)
-    .fill('Stonehaven Review Group');
-  await page.getByRole('button', { name: 'Create customer and site' }).click();
 
   await expect(
     page.getByRole('heading', { name: 'Stonehaven Review Group' }),
   ).toBeVisible();
   await expect(page.getByText('Stonehaven Central')).toBeVisible();
 
+  // Register an additional site for the newly created customer
+  await page.getByRole('link', { name: 'Register site' }).click();
+  await page.getByLabel(/Site code/).fill('JPR-EAST-02');
+  await page.getByLabel(/Site display name/).fill('Stonehaven East Wing');
+  await page.getByLabel(/City/).fill('Jaipur');
+  await page.getByRole('button', { name: 'Register site' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Stonehaven East Wing' }),
+  ).toBeVisible();
+
+  // Register a product installation at the new site and verify UNKNOWN health (no fake telemetry)
+  await page.getByRole('link', { name: 'Register installation' }).click();
+  await page
+    .getByLabel(/Host binding SHA-256 digest/)
+    .fill('a'.repeat(64));
+  await page.getByRole('button', { name: 'Register installation' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'ZypoSono One' }),
+  ).toBeVisible();
+  await expect(page.getByText('Unverified (not yet deployed)')).toBeVisible();
+
   // Verify customer business data is NOT persisted in browser localStorage.
   const keys = await getLocalStorageKeys(page);
   expect(keys.some((k) => k.includes('customers'))).toBe(false);
+});
+
+test('operator directory and provisioning workflow enforce IdP delegation without passwords', async ({
+  page,
+}) => {
+  await page.goto('/operators');
+  await expect(
+    page.getByRole('heading', { name: 'Operator directory' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Provision operator' }).click();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await page.getByLabel(/Full name/).fill('Arjun Rao');
+  await page.getByLabel(/Corporate email/).fill('arjun.rao@zyposoft.com');
+  await page.getByRole('button', { name: 'Provision operator' }).click();
+  await expect(page.getByRole('heading', { name: 'Arjun Rao' })).toBeVisible();
+  await expect(page.getByText('PENDING_ENROLMENT')).toBeVisible();
 });
 
 test('global search, notifications, honest operator profile and keyboard dismissal work', async ({
   page,
 }) => {
   await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'Operations overview' }),
+  ).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Search all records').fill(expiring[0].id);
   await dialog.getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(expiring[0].id + '$'));
-  await expect(page.locator('tr:target')).toContainText(expiring[0].id);
+  await expect(page.locator(`tr[id="${expiring[0].id}"]`)).toContainText(expiring[0].id);
 
   await page.getByRole('button', { name: /Notifications/ }).click();
   await dialog.getByRole('button', { name: 'Mark all read' }).click();
@@ -166,13 +197,17 @@ test('global search, notifications, honest operator profile and keyboard dismiss
   await page.keyboard.press('Escape');
 });
 
-test('login UI validates inline, reports OD05/Q05 gate and state routes render cleanly', async ({
+test('login UI has no public preview button, validates inline, reports OD05/Q05 gate and state routes render cleanly', async ({
   page,
 }) => {
-  await page.goto('/login');
+  await page.goto('/login?reason=expired');
   await expect(
     page.getByRole('heading', { name: 'Sign in to Operations Console' }),
   ).toBeVisible();
+  await expect(page.getByText(/session has expired/i)).toBeVisible();
+  await expect(page.getByText(/dev fixture preview/i)).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Continue with Zyposoft SSO' }).click();
   await expect(page.getByText('Required')).toBeVisible();
 

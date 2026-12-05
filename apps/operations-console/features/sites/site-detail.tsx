@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Cpu } from 'lucide-react';
+import { ArrowLeft, Cpu, Plus } from 'lucide-react';
+import { hasPermission, useAuth } from '../../auth';
 import { useOperationsApi, useQuery } from '../../data';
 import {
   DataTable,
@@ -14,7 +15,8 @@ import {
   StatusBadge,
 } from '../../components/ui';
 
-function formatDate(iso: string): string {
+function formatDate(iso: string | null): string {
+  if (!iso) return 'Unassigned';
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
@@ -33,6 +35,7 @@ function healthLabel(health: string): string {
 
 export function SiteDetail({ id }: { id: string }) {
   const api = useOperationsApi();
+  const { session } = useAuth();
   const query = useQuery(['sites', 'detail', id], (signal) =>
     api.getSiteById(id, { signal }),
   );
@@ -64,6 +67,7 @@ export function SiteDetail({ id }: { id: string }) {
   }
 
   const { site, customer, installations } = query.data;
+  const canManageInstallations = hasPermission(session, 'installations:manage');
 
   return (
     <>
@@ -75,7 +79,20 @@ export function SiteDetail({ id }: { id: string }) {
       <PageHeader
         title={site.name}
         description={`${site.id} · ${site.siteCode} · ${site.city}`}
-        action={<StatusBadge value={healthLabel(site.aggregateHealth)} />}
+        action={
+          <div className="header-actions">
+            <StatusBadge value={healthLabel(site.aggregateHealth)} />
+            {canManageInstallations && (
+              <Link
+                href={`/installations/new?siteId=${encodeURIComponent(site.id)}`}
+                className="button primary"
+              >
+                <Plus size={15} />
+                Register installation
+              </Link>
+            )}
+          </div>
+        }
       />
 
       <DetailPanel
@@ -90,6 +107,8 @@ export function SiteDetail({ id }: { id: string }) {
           ['Data location', 'Customer site (local authority)'],
           ['Timezone', site.timezone],
           ['Maintenance window', site.maintenanceWindow],
+          ['Site status', site.status],
+          ['Ownership transfer', 'Signed transfer ceremony required'],
         ]}
       />
 
@@ -118,7 +137,10 @@ export function SiteDetail({ id }: { id: string }) {
             {installations.map((i) => (
               <tr id={i.id} key={i.id}>
                 <td>
-                  <span className="table-identity">
+                  <Link
+                    className="table-identity"
+                    href={`/installations/${i.id}`}
+                  >
                     <span className="icon-tile teal">
                       <Cpu size={17} />
                     </span>
@@ -126,12 +148,20 @@ export function SiteDetail({ id }: { id: string }) {
                       <strong>{i.productName}</strong>
                       <small className="mono">{i.id}</small>
                     </span>
-                  </span>
+                  </Link>
                 </td>
-                <td className="mono">v{i.version}</td>
+                <td className="mono">
+                  {i.version ? `v${i.version}` : 'Unverified'}
+                </td>
                 <td>
                   <StatusBadge
-                    value={i.connectivity === 'OFFLINE' ? 'Offline' : 'Online'}
+                    value={
+                      i.connectivity === 'OFFLINE'
+                        ? 'Offline'
+                        : i.connectivity === 'ONLINE'
+                          ? 'Online'
+                          : 'Unverified'
+                    }
                   />
                 </td>
                 <td>
@@ -147,7 +177,7 @@ export function SiteDetail({ id }: { id: string }) {
         ) : (
           <EmptyState
             title="No installations registered"
-            description="Installations will appear here once registered and enrolled for this site."
+            description="Installations will appear here once registered for this site."
           />
         )}
       </section>

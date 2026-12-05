@@ -1,19 +1,21 @@
 /**
- * Explicit development and Playwright test fixture adapter for ZypoOps One.
+ * Explicit isolated test fixture adapter for ZypoOps One.
  *
  * Rules:
- * - Never used as production business logic.
- * - Never silently substituted when 'api' mode is disconnected.
- * - Does NOT persist customer or site business records to localStorage;
- *   mutations during dev/test sessions live strictly in memory.
- * - Explicitly distinguishes FRESH vs STALE health evidence.
+ * - Used ONLY when NEXT_PUBLIC_ZYPOOPS_DATA_SOURCE=dev-fixture is explicitly set
+ *   (e.g. isolated Playwright UI tests).
+ * - Never used in normal application startup or production business logic.
+ * - Never writes customer, site, installation, or operator records to localStorage.
  */
 
 import type {
+  CanonicalCustomerLifecycle,
   CanonicalHealthState,
   ComponentHealthSummary,
+  CreateAdditionalSiteInput,
   CreateCustomerAndSiteInput,
   CreateCustomerAndSiteResult,
+  CustomerLifecycleLabel,
   CustomerRecord,
   DeploymentStatusRecord,
   FleetAlertGroup,
@@ -23,11 +25,16 @@ import type {
   OperatingRegion,
   OperationalActivityRecord,
   OperationsApiClient,
+  OperatorAccountRecord,
+  OperatorAccountStatus,
   PageQuery,
   PaginatedResult,
   ProductSummary,
+  ProvisionOperatorInput,
+  RegisterInstallationInput,
   RequestOptions,
   SiteRecord,
+  UpdateCustomerInput,
 } from '../../contracts';
 import { OperationsError } from '../../contracts';
 
@@ -90,6 +97,14 @@ function expiryIso(days: number): string {
   return new Date(Date.UTC(2026, 11, 5 + days, 0, 0, 0)).toISOString();
 }
 
+function lifecycleLabelFromCanonical(
+  status: CanonicalCustomerLifecycle,
+): CustomerLifecycleLabel {
+  if (status === 'ACTIVE') return 'Active';
+  if (status === 'EXITED') return 'Exited';
+  return 'Suspended';
+}
+
 function buildComponents(
   state: CanonicalHealthState,
   freshness: 'FRESH' | 'STALE' | 'UNKNOWN',
@@ -97,7 +112,25 @@ function buildComponents(
   const capturedAt =
     freshness === 'FRESH'
       ? '2026-12-05T10:58:00.000Z'
-      : '2026-12-05T09:12:00.000Z';
+      : freshness === 'STALE'
+        ? '2026-12-05T09:12:00.000Z'
+        : null;
+
+  if (state === 'UNKNOWN') {
+    return (['site-agent', 'local-helper', 'product', 'site-gateway'] as const).map(
+      (name) => ({
+        name,
+        required: name !== 'site-gateway',
+        current: 'UNKNOWN',
+        lastKnown: null,
+        capturedAt: null,
+        lastVerifiedAt: null,
+        freshness: 'UNKNOWN',
+        diagnostics: [],
+      }),
+    );
+  }
+
   const productState: CanonicalHealthState =
     state === 'DOWN'
       ? 'DOWN'
@@ -151,9 +184,80 @@ function buildComponents(
   ];
 }
 
+function buildSeedOperators(): OperatorAccountRecord[] {
+  return [
+    {
+      id: 'OPR-0001',
+      displayName: 'Priya Menon',
+      email: 'priya.menon@zyposoft.com',
+      idpSubject: 'oidc|zyposoft|priya-menon',
+      status: 'ACTIVE',
+      sessionStatus: 'ACTIVE',
+      mfaMethod: 'WEBAUTHN_PASSKEY',
+      roles: ['operations_admin', 'provisioner'],
+      assignments: [
+        {
+          role: 'operations_admin',
+          tenantId: null,
+          tenantName: 'All assigned tenants',
+          siteId: null,
+          siteName: null,
+          validUntil: null,
+        },
+      ],
+      lastActiveAt: '2026-12-05T16:15:00+05:30',
+      createdAt: '2026-11-10T09:00:00Z',
+    },
+    {
+      id: 'OPR-0002',
+      displayName: 'Rohan Kulkarni',
+      email: 'rohan.kulkarni@zyposoft.com',
+      idpSubject: 'oidc|zyposoft|rohan-kulkarni',
+      status: 'ACTIVE',
+      sessionStatus: 'NONE',
+      mfaMethod: 'WEBAUTHN_PASSKEY',
+      roles: ['provisioner'],
+      assignments: [
+        {
+          role: 'provisioner',
+          tenantId: 'CUS-1001',
+          tenantName: 'Aster Vale Diagnostics',
+          siteId: null,
+          siteName: null,
+          validUntil: '2027-06-30T00:00:00Z',
+        },
+      ],
+      lastActiveAt: '2026-12-05T14:02:00+05:30',
+      createdAt: '2026-11-14T11:30:00Z',
+    },
+    {
+      id: 'OPR-0003',
+      displayName: 'Meera Nair',
+      email: 'meera.nair@zyposoft.com',
+      idpSubject: 'oidc|zyposoft|meera-nair',
+      status: 'INVITED',
+      sessionStatus: 'NONE',
+      mfaMethod: 'PENDING_ENROLMENT',
+      roles: ['readonly_auditor'],
+      assignments: [
+        {
+          role: 'readonly_auditor',
+          tenantId: null,
+          tenantName: 'All assigned tenants',
+          siteId: null,
+          siteName: null,
+          validUntil: '2027-03-31T00:00:00Z',
+        },
+      ],
+      lastActiveAt: null,
+      createdAt: '2026-12-04T08:45:00Z',
+    },
+  ];
+}
+
 function buildSeedData() {
   const baseCustomers: CustomerRecord[] = CUSTOMER_NAMES.map((name, i) => {
-    const lifecycle =
+    const lifecycle: CustomerLifecycleLabel =
       i < 20
         ? 'Active'
         : i < 22
@@ -161,7 +265,7 @@ function buildSeedData() {
           : i === 22
             ? 'Suspended'
             : 'Exited';
-    const canonicalLifecycle =
+    const canonicalLifecycle: CanonicalCustomerLifecycle =
       i < 20
         ? 'ACTIVE'
         : i < 23
@@ -257,10 +361,9 @@ function buildSeedData() {
     }),
   );
 
-  // Compute site aggregates from installations
   const enrichedSites: SiteRecord[] = baseSites.map((site) => {
     const units = baseInstallations.filter((u) => u.siteId === site.id);
-    const onlineCount = units.filter((u) => u.connectivity !== 'OFFLINE').length;
+    const onlineCount = units.filter((u) => u.connectivity === 'ONLINE').length;
     const aggregateHealth: CanonicalHealthState = units.some(
       (u) => u.currentHealth === 'DOWN',
     )
@@ -269,7 +372,9 @@ function buildSeedData() {
         ? 'DEGRADED'
         : units.some((u) => u.currentHealth === 'STALE')
           ? 'STALE'
-          : 'HEALTHY';
+          : units.length === 0
+            ? 'UNKNOWN'
+            : 'HEALTHY';
     return {
       ...site,
       installationCount: units.length,
@@ -277,7 +382,9 @@ function buildSeedData() {
       aggregateHealth,
       healthFreshness: units.some((u) => u.freshness === 'STALE')
         ? 'STALE'
-        : 'FRESH',
+        : units.length === 0
+          ? 'UNKNOWN'
+          : 'FRESH',
     };
   });
 
@@ -285,6 +392,7 @@ function buildSeedData() {
     customers: baseCustomers,
     sites: enrichedSites,
     installations: baseInstallations,
+    operators: buildSeedOperators(),
   };
 }
 
@@ -297,7 +405,7 @@ function computeAlerts(
     (i) => i.connectivity === 'OFFLINE',
   ).length;
   const expiringCount = installations.filter(
-    (i) => i.entitlement.daysRemaining <= 30,
+    (i) => i.entitlement.daysRemaining !== null && i.entitlement.daysRemaining <= 30,
   ).length;
   const degradedCount = installations.filter(
     (i) => i.currentHealth === 'DEGRADED',
@@ -352,28 +460,30 @@ function buildDeployments(
     'QUEUED',
     'TERMINAL_RECEIPT',
   ];
-  return indices.map((idx, i) => {
-    const unit = installations[idx];
-    return {
-      id: `JOB-${String(5001 + i)}`,
-      installationId: unit.id,
-      siteId: unit.siteId,
-      siteName: unit.siteName,
-      productName: unit.productName,
-      version: unit.version,
-      state:
-        outcomes[i] === 'Completed'
-          ? 'SUCCEEDED'
-          : outcomes[i] === 'In progress'
-            ? 'ACCEPTED'
-            : 'QUEUED',
-      delivery: deliveries[i],
-      outcome: outcomes[i],
-      attempts: outcomes[i] === 'Scheduled' ? 0 : 1,
-      recordedAt: `2026-12-05T${times[i]}:00+05:30`,
-      timeIst: times[i],
-    };
-  });
+  return indices
+    .filter((idx) => idx < installations.length)
+    .map((idx, i) => {
+      const unit = installations[idx];
+      return {
+        id: `JOB-${String(5001 + i)}`,
+        installationId: unit.id,
+        siteId: unit.siteId,
+        siteName: unit.siteName,
+        productName: unit.productName,
+        version: unit.version ?? 'unverified',
+        state:
+          outcomes[i] === 'Completed'
+            ? 'SUCCEEDED'
+            : outcomes[i] === 'In progress'
+              ? 'ACCEPTED'
+              : 'QUEUED',
+        delivery: deliveries[i],
+        outcome: outcomes[i],
+        attempts: outcomes[i] === 'Scheduled' ? 0 : 1,
+        recordedAt: `2026-12-05T${times[i]}:00+05:30`,
+        timeIst: times[i],
+      };
+    });
 }
 
 function buildActivity(
@@ -450,12 +560,14 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
   private customers: CustomerRecord[];
   private sites: SiteRecord[];
   private installations: InstallationRecord[];
+  private operators: OperatorAccountRecord[];
 
   constructor() {
     const seed = buildSeedData();
     this.customers = [...seed.customers];
     this.sites = [...seed.sites];
     this.installations = [...seed.installations];
+    this.operators = [...seed.operators];
   }
 
   async getFleetOverview(
@@ -474,11 +586,24 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
     const staleCount = this.installations.filter(
       (i) => i.freshness === 'STALE',
     ).length;
-    const onlineCount = this.installations.length - offlineCount;
+    const unknownCount = this.installations.filter(
+      (i) => i.currentHealth === 'UNKNOWN',
+    ).length;
+    const onlineCount = this.installations.filter(
+      (i) => i.connectivity === 'ONLINE',
+    ).length;
     const deployments = buildDeployments(this.installations);
     const expiring = this.installations
-      .filter((i) => i.entitlement.daysRemaining <= 30)
-      .sort((a, b) => a.entitlement.daysRemaining - b.entitlement.daysRemaining);
+      .filter(
+        (i) =>
+          i.entitlement.daysRemaining !== null &&
+          i.entitlement.daysRemaining <= 30,
+      )
+      .sort(
+        (a, b) =>
+          (a.entitlement.daysRemaining ?? 999) -
+          (b.entitlement.daysRemaining ?? 999),
+      );
 
     return {
       snapshotDate: FIXTURE_SNAPSHOT_DATE,
@@ -494,6 +619,7 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
       degradedInstallations: degradedCount,
       offlineInstallations: offlineCount,
       staleInstallations: staleCount,
+      unknownInstallations: unknownCount,
       healthPercentage: (
         (100 * healthyCount) /
         Math.max(1, this.installations.length)
@@ -570,7 +696,11 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
   async getCustomerById(
     customerId: string,
     options?: RequestOptions,
-  ): Promise<{ customer: CustomerRecord; sites: readonly SiteRecord[] }> {
+  ): Promise<{
+    customer: CustomerRecord;
+    sites: readonly SiteRecord[];
+    activity: readonly OperationalActivityRecord[];
+  }> {
     checkAborted(options);
     const customer = this.customers.find((c) => c.id === customerId);
     if (!customer) {
@@ -582,7 +712,16 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
       });
     }
     const sites = this.sites.filter((s) => s.customerId === customer.id);
-    return { customer, sites };
+    const siteIds = new Set(sites.map((s) => s.id));
+    const allActivity = buildActivity(
+      this.installations,
+      buildDeployments(this.installations),
+    );
+    return {
+      customer,
+      sites,
+      activity: allActivity.filter((a) => siteIds.has(a.siteId)),
+    };
   }
 
   async createCustomerWithInitialSite(
@@ -590,11 +729,12 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
     options?: RequestOptions,
   ): Promise<CreateCustomerAndSiteResult> {
     checkAborted(options);
-    const duplicate = this.customers.some(
-      (c) =>
-        c.legalName.toLowerCase() === input.customer.legalName.toLowerCase(),
-    );
-    if (duplicate) {
+    if (
+      this.customers.some(
+        (c) =>
+          c.legalName.toLowerCase() === input.customer.legalName.toLowerCase(),
+      )
+    ) {
       throw new OperationsError({
         code: 'INVALID_LEGAL_NAME',
         message: 'An organisation with this name already exists.',
@@ -649,8 +789,47 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
 
     this.customers = [...this.customers, customer];
     this.sites = [...this.sites, site];
-
     return { customer, site, mode: 'dev-fixture' };
+  }
+
+  async updateCustomer(
+    customerId: string,
+    input: UpdateCustomerInput,
+    options?: RequestOptions,
+  ): Promise<CustomerRecord> {
+    checkAborted(options);
+    const existing = this.customers.find((c) => c.id === customerId);
+    if (!existing) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Customer record was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    if (existing.canonicalLifecycle === 'EXITED' && input.status !== 'EXITED') {
+      throw new OperationsError({
+        code: 'LIFECYCLE_APPROVAL_REQUIRED',
+        message:
+          'Reactivating an EXITED customer requires formal lifecycle approval (LIFECYCLE_APPROVAL_REQUIRED).',
+        retryable: false,
+      });
+    }
+
+    const updated: CustomerRecord = {
+      ...existing,
+      canonicalLifecycle: input.status,
+      lifecycle: lifecycleLabelFromCanonical(input.status),
+      contractRef: input.contractRef,
+      supportTier: input.supportTier,
+      contactRef: input.contactRef,
+      approverRef: input.approverRef,
+      deploymentConstraint: input.deploymentConstraint,
+    };
+    this.customers = this.customers.map((c) =>
+      c.id === customerId ? updated : c,
+    );
+    return updated;
   }
 
   async listSites(
@@ -716,6 +895,66 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
     return { site, customer, installations };
   }
 
+  async createSiteForCustomer(
+    input: CreateAdditionalSiteInput,
+    options?: RequestOptions,
+  ): Promise<SiteRecord> {
+    checkAborted(options);
+    const customer = this.customers.find((c) => c.id === input.customerId);
+    if (!customer) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Selected customer organisation was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    if (
+      this.sites.some(
+        (s) =>
+          s.customerId === customer.id &&
+          s.siteCode.toLowerCase() === input.siteCode.toLowerCase(),
+      )
+    ) {
+      throw new OperationsError({
+        code: 'INVALID_REFERENCE',
+        message: 'A site with this site code already exists for this customer.',
+        retryable: false,
+        fieldErrors: {
+          siteCode: 'Site code already exists for this customer.',
+        },
+      });
+    }
+
+    const nextSiteNum =
+      Math.max(...this.sites.map((s) => Number(s.id.slice(4)))) + 1;
+    const site: SiteRecord = {
+      id: key('SIT', nextSiteNum),
+      siteCode: input.siteCode,
+      name: input.siteName,
+      customerId: customer.id,
+      customerName: customer.legalName,
+      city: input.city,
+      region: customer.region,
+      status: 'ACTIVE',
+      timezone: input.timezone,
+      deploymentProfile: input.deploymentProfile,
+      dataLocation: 'CUSTOMER_SITE',
+      connectivityProfile: input.connectivityProfile,
+      maintenanceWindow: input.maintenanceWindow,
+      installationCount: 0,
+      onlineCount: 0,
+      aggregateHealth: 'UNKNOWN',
+      healthFreshness: 'UNKNOWN',
+    };
+
+    this.sites = [...this.sites, site];
+    this.customers = this.customers.map((c) =>
+      c.id === customer.id ? { ...c, siteCount: c.siteCount + 1 } : c,
+    );
+    return site;
+  }
+
   async listInstallations(
     query: PageQuery = {},
     options?: RequestOptions,
@@ -732,7 +971,13 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
       if (filter === 'Degraded') return i.currentHealth === 'DEGRADED';
       if (filter === 'Offline') return i.connectivity === 'OFFLINE';
       if (filter === 'Stale') return i.freshness === 'STALE';
-      if (filter === 'Expiring') return i.entitlement.daysRemaining <= 30;
+      if (filter === 'Unknown') return i.currentHealth === 'UNKNOWN';
+      if (filter === 'Expiring') {
+        return (
+          i.entitlement.daysRemaining !== null &&
+          i.entitlement.daysRemaining <= 30
+        );
+      }
       return true;
     };
 
@@ -740,7 +985,7 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
       .filter((i) => {
         if (!matchesFilter(i)) return false;
         if (!term) return true;
-        return `${i.productName} ${i.id} ${i.siteName} ${i.version}`
+        return `${i.productName} ${i.id} ${i.siteName} ${i.version ?? ''}`
           .toLowerCase()
           .includes(term);
       })
@@ -753,6 +998,110 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
       });
 
     return paginate(filtered, query);
+  }
+
+  async getInstallationById(
+    installationId: string,
+    options?: RequestOptions,
+  ): Promise<{
+    installation: InstallationRecord;
+    site: SiteRecord;
+    customer: CustomerRecord;
+    history: readonly OperationalActivityRecord[];
+  }> {
+    checkAborted(options);
+    const installation = this.installations.find(
+      (i) => i.id === installationId,
+    );
+    if (!installation) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Installation record was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    const site = this.sites.find((s) => s.id === installation.siteId)!;
+    const customer = this.customers.find((c) => c.id === site.customerId)!;
+    const allActivity = buildActivity(
+      this.installations,
+      buildDeployments(this.installations),
+    );
+    return {
+      installation,
+      site,
+      customer,
+      history: allActivity.filter((a) => a.siteId === site.id),
+    };
+  }
+
+  async registerInstallation(
+    input: RegisterInstallationInput,
+    options?: RequestOptions,
+  ): Promise<InstallationRecord> {
+    checkAborted(options);
+    const site = this.sites.find((s) => s.id === input.siteId);
+    if (!site) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Selected site was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    if (this.installations.some((i) => i.id === input.installationId)) {
+      throw new OperationsError({
+        code: 'INVALID_UUID',
+        message: 'An installation with this UUID is already registered.',
+        retryable: false,
+        fieldErrors: {
+          installationId: 'This installation UUID is already registered.',
+        },
+      });
+    }
+
+    const productName =
+      input.productKey === 'zypodiagnostic-one'
+        ? 'ZypoDiagnostic One'
+        : 'ZypoSono One';
+
+    // New registrations NEVER fabricate an Agent heartbeat or healthy telemetry.
+    const installation: InstallationRecord = {
+      id: input.installationId,
+      siteId: site.id,
+      siteName: site.name,
+      customerId: site.customerId,
+      installationEpoch: 1,
+      registrationStatus: 'REGISTERED',
+      hostBindingDigest: input.hostBindingDigest,
+      replacesId: input.replacesId ?? null,
+      productKey: input.productKey,
+      productName,
+      version: null,
+      agentStatus: 'UNENROLLED',
+      currentHealth: 'UNKNOWN',
+      lastKnownHealth: null,
+      freshness: 'UNKNOWN',
+      lastVerifiedAt: null,
+      connectivity: 'UNVERIFIED',
+      components: buildComponents('UNKNOWN', 'UNKNOWN'),
+      entitlement: {
+        productKey: input.productKey,
+        state: 'UNKNOWN',
+        policyEpoch: 0,
+        expiresAt: null,
+        daysRemaining: null,
+        postGraceMode: 'WARN_ONLY',
+      },
+    };
+
+    this.installations = [...this.installations, installation];
+    this.sites = this.sites.map((s) =>
+      s.id === site.id
+        ? { ...s, installationCount: s.installationCount + 1 }
+        : s,
+    );
+    return installation;
   }
 
   async listProducts(
@@ -805,6 +1154,161 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
     );
   }
 
+  async listOperators(
+    query: PageQuery = {},
+    options?: RequestOptions,
+  ): Promise<PaginatedResult<OperatorAccountRecord>> {
+    checkAborted(options);
+    const term = (query.search ?? '').trim().toLowerCase();
+    const filter = query.filter ?? '';
+    const filtered = this.operators.filter((op) => {
+      if (filter && op.status !== filter) return false;
+      if (!term) return true;
+      return `${op.displayName} ${op.email} ${op.id} ${op.roles.join(' ')}`
+        .toLowerCase()
+        .includes(term);
+    });
+    return paginate(filtered, query);
+  }
+
+  async getOperatorById(
+    operatorId: string,
+    options?: RequestOptions,
+  ): Promise<{
+    operator: OperatorAccountRecord;
+    activity: readonly OperationalActivityRecord[];
+  }> {
+    checkAborted(options);
+    const operator = this.operators.find((o) => o.id === operatorId);
+    if (!operator) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Operator account was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    return {
+      operator,
+      activity: [
+        {
+          id: `OP-EVT-${operator.id}`,
+          eventCode: 'OPERATOR_ROLE_VERIFIED',
+          title: 'Role assignments verified',
+          detail: `${operator.displayName} (${operator.roles.join(', ')})`,
+          siteId: this.sites[0]?.id ?? 'SIT-2001',
+          siteName: 'Central IAM',
+          status: operator.status,
+          occurredAt: operator.createdAt,
+          timeIst: '11:30',
+        },
+      ],
+    };
+  }
+
+  async provisionOperator(
+    input: ProvisionOperatorInput,
+    options?: RequestOptions,
+  ): Promise<OperatorAccountRecord> {
+    checkAborted(options);
+    if (
+      this.operators.some(
+        (o) => o.email.toLowerCase() === input.email.toLowerCase(),
+      )
+    ) {
+      throw new OperationsError({
+        code: 'INVALID_INPUT',
+        message: 'An operator account with this work email already exists.',
+        retryable: false,
+        fieldErrors: {
+          email: 'An operator with this email already exists.',
+        },
+      });
+    }
+
+    const nextNum =
+      Math.max(...this.operators.map((o) => Number(o.id.slice(4)))) + 1;
+    const customer = this.customers.find((c) => c.id === input.tenantScope);
+    const site = input.siteScope
+      ? this.sites.find((s) => s.id === input.siteScope)
+      : null;
+
+    const record: OperatorAccountRecord = {
+      id: key('OPR', nextNum),
+      displayName: input.displayName,
+      email: input.email,
+      idpSubject: `oidc|zyposoft|pending-${nextNum}`,
+      status: 'INVITED',
+      sessionStatus: 'NONE',
+      mfaMethod: 'PENDING_ENROLMENT',
+      roles: [input.role],
+      assignments: [
+        {
+          role: input.role,
+          tenantId: customer?.id ?? null,
+          tenantName: customer?.legalName ?? 'All assigned tenants',
+          siteId: site?.id ?? null,
+          siteName: site?.name ?? null,
+          validUntil: null,
+        },
+      ],
+      lastActiveAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.operators = [...this.operators, record];
+    return record;
+  }
+
+  async updateOperatorStatus(
+    operatorId: string,
+    status: OperatorAccountStatus,
+    options?: RequestOptions,
+  ): Promise<OperatorAccountRecord> {
+    checkAborted(options);
+    const existing = this.operators.find((o) => o.id === operatorId);
+    if (!existing) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Operator account was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    const updated: OperatorAccountRecord = {
+      ...existing,
+      status,
+      sessionStatus: status === 'DEACTIVATED' ? 'REVOKED' : existing.sessionStatus,
+    };
+    this.operators = this.operators.map((o) =>
+      o.id === operatorId ? updated : o,
+    );
+    return updated;
+  }
+
+  async revokeOperatorSessions(
+    operatorId: string,
+    options?: RequestOptions,
+  ): Promise<OperatorAccountRecord> {
+    checkAborted(options);
+    const existing = this.operators.find((o) => o.id === operatorId);
+    if (!existing) {
+      throw new OperationsError({
+        code: 'NOT_FOUND',
+        message: 'Operator account was not found.',
+        retryable: false,
+        status: 404,
+      });
+    }
+    const updated: OperatorAccountRecord = {
+      ...existing,
+      sessionStatus: 'REVOKED',
+    };
+    this.operators = this.operators.map((o) =>
+      o.id === operatorId ? updated : o,
+    );
+    return updated;
+  }
+
   async searchWorkspace(
     term: string,
     options?: RequestOptions,
@@ -831,6 +1335,13 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
         meta: i.id,
         kind: 'Installation' as const,
         href: `/sites/${i.siteId}#${i.id}`,
+      })),
+      ...this.operators.map((o) => ({
+        id: o.id,
+        name: o.displayName,
+        meta: `${o.id} · ${o.email}`,
+        kind: 'Operator' as const,
+        href: `/operators/${o.id}`,
       })),
     ];
 

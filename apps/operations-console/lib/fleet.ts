@@ -19,14 +19,23 @@ export const installations = SEED_FIXTURE.installations;
 export const expiryDate = formatFixtureExpiryDate;
 
 export const expiring = installations
-  .filter((i) => i.entitlement.daysRemaining <= 30)
-  .sort((a, b) => a.entitlement.daysRemaining - b.entitlement.daysRemaining);
+  .filter(
+    (i) =>
+      i.entitlement.daysRemaining !== null && i.entitlement.daysRemaining <= 30,
+  )
+  .sort(
+    (a, b) =>
+      (a.entitlement.daysRemaining ?? 999) -
+      (b.entitlement.daysRemaining ?? 999),
+  );
 
 export const offline = installations.filter((i) => i.connectivity === 'OFFLINE');
 export const healthy = installations.filter(
   (i) => i.currentHealth === 'HEALTHY' && i.freshness === 'FRESH',
 );
-export const online = installations.length - offline.length;
+export const online = installations.filter(
+  (i) => i.connectivity === 'ONLINE',
+).length;
 
 export const alerts = [
   {

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownUp, ListFilter, MapPin } from 'lucide-react';
+import { ArrowDownUp, ListFilter, MapPin, Plus } from 'lucide-react';
+import { hasPermission, useAuth } from '../../auth';
 import { useOperationsApi, useQuery } from '../../data';
 import {
   DataTable,
@@ -29,6 +30,7 @@ function healthLabel(health: string): string {
 
 export function SiteDirectory() {
   const api = useOperationsApi();
+  const { session } = useAuth();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<'id' | 'asc' | 'desc'>('id');
@@ -48,11 +50,21 @@ export function SiteDirectory() {
     ),
   );
 
+  const canManageSites = hasPermission(session, 'sites:manage');
+
   return (
     <>
       <PageHeader
         title="Sites"
         description="Explore site locations, connectivity and installed products."
+        action={
+          canManageSites ? (
+            <Link className="button primary" href="/sites/new">
+              <Plus size={16} />
+              Register site
+            </Link>
+          ) : undefined
+        }
       />
 
       <section className="panel">
@@ -170,6 +182,7 @@ export function SiteDirectory() {
               onClick={() => {
                 setSearch('');
                 setFilter('');
+                setSort('id');
                 setPage(0);
               }}
             >

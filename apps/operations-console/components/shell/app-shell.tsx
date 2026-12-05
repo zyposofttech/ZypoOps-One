@@ -1,17 +1,20 @@
 'use client';
 
 /**
- * Protected Operations Console Application Shell.
+ * Protected Operations Console Application Shell (Waves A, B, E).
  *
- * Persistence boundary:
+ * Security & Persistence boundaries:
+ * - Server-side middleware enforces login-first redirect for operational routes.
+ * - Client-side session checks prevent rendering the dashboard when loading,
+ *   unauthenticated, unconfigured, or expired (redirecting cleanly to /login
+ *   without redirect loops).
  * - localStorage is used STRICTLY for non-sensitive UI preferences (theme,
- *   notification read state, sidebar collapsed state).
- * - Business records are NEVER stored in localStorage.
+ *   notification read state). Business records are NEVER stored in localStorage.
  */
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   ArrowRight,
@@ -26,6 +29,7 @@ import {
   Layers3,
   LayoutDashboard,
   LogIn,
+  LogOut,
   MapPin,
   Menu,
   Moon,
@@ -34,11 +38,13 @@ import {
   Search,
   Sun,
   TriangleAlert,
+  Users,
 } from 'lucide-react';
 import {
   canAccessRoute,
   hasPermission,
   requiredPermissionForPath,
+  sanitizeReturnPath,
   useAuth,
   type Permission,
 } from '../../auth';
@@ -51,6 +57,7 @@ import {
   EmptyState,
   IconTile,
   SearchField,
+  Skeleton,
 } from '../ui';
 import { AccessDeniedScreen } from '../../features/auth/access-denied-screen';
 import { SessionExpiredScreen } from '../../features/auth/session-expired-screen';
@@ -112,6 +119,17 @@ const NAV_GROUPS: readonly NavGroup[] = [
       },
     ],
   },
+  {
+    title: 'Administration',
+    items: [
+      {
+        label: 'Operators',
+        href: '/operators',
+        icon: Users,
+        permission: 'operators:read',
+      },
+    ],
+  },
 ];
 
 const ROUTE_LABELS: Record<string, string> = {
@@ -121,7 +139,8 @@ const ROUTE_LABELS: Record<string, string> = {
   alerts: 'Alerts',
   activity: 'Activity log',
   deployments: 'Deployments',
-  new: 'Onboard customer',
+  operators: 'Operators',
+  new: 'New record',
   'access-denied': 'Access denied',
   'session-expired': 'Session expired',
 };
@@ -133,6 +152,7 @@ const READ_PREF_KEY = 'zypoops-console.notifications-read';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const { session, adapter } = useAuth();
   const { config, isFixtureMode } = useDataLayer();
   const api = useOperationsApi();
@@ -144,11 +164,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [query, setQuery] = useState('');
 
   const isStandaloneAuthRoute = path === '/login';
+  const isStateRoute = path === '/access-denied' || path === '/session-expired';
+  const canRenderWorkspace =
+    isFixtureMode || session.isAuthenticated || isStateRoute;
 
   const alertsQuery = useQuery(
     ['alerts'],
     (signal) => api.listAlerts({ signal }),
-    { enabled: !isStandaloneAuthRoute },
+    { enabled: !isStandaloneAuthRoute && !isStateRoute && canRenderWorkspace },
   );
 
   const searchQuery = useQuery(
@@ -174,6 +197,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
+    if (isStandaloneAuthRoute || isStateRoute || isFixtureMode) return;
+    if (session.status === 'unauthenticated' || session.status === 'unconfigured') {
+      const target = sanitizeReturnPath(path);
+      const nextParam = target !== '/' ? `?next=${encodeURIComponent(target)}` : '';
+      router.replace(`/login${nextParam}`);
+    }
+  }, [isStandaloneAuthRoute, isStateRoute, isFixtureMode, session.status, path, router]);
+
+  useEffect(() => {
     if (isStandaloneAuthRoute) return;
     const handle = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -190,7 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(key, value);
     } catch {
-      // Ignore storage quota / privacy mode errors for UI prefs.
+      // Ignore storage errors for UI preferences.
     }
   }
 
@@ -204,6 +236,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  // Prevent unauthenticated dashboard flash while session is loading or redirecting
+  if (!isFixtureMode && !isStateRoute && !session.isAuthenticated) {
+    if (session.status === 'expired') {
+      return (
+        <main className="auth-stage" id="content" tabIndex={-1}>
+          <SessionExpiredScreen />
+        </main>
+      );
+    }
+    return (
+      <main className="auth-stage" id="content" tabIndex={-1}>
+        <div className="auth-card">
+          <Skeleton label="Verifying operator session" />
+        </div>
+      </main>
+    );
+  }
+
   const alerts = alertsQuery.data ?? [];
   const results = searchQuery.data ?? [];
   const dismiss = () => setOverlay(null);
@@ -213,8 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const breadcrumbItems = [
     { label: 'Workspace', href: '/' },
     ...segments.map((part, i) => ({
-      label:
-        ROUTE_LABELS[part] ?? (part === 'overview' ? 'Overview' : part),
+      label: ROUTE_LABELS[part] ?? (part === 'overview' ? 'Overview' : part),
       href:
         i === segments.length - 1
           ? undefined
@@ -382,7 +431,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main id="content" tabIndex={-1}>
             {session.status === 'expired' ? (
               <SessionExpiredScreen />
-            ) : !routeAllowed && path !== '/access-denied' && path !== '/session-expired' ? (
+            ) : !routeAllowed && !isStateRoute ? (
               <AccessDeniedScreen
                 requiredPermission={requiredPermission ?? undefined}
               />
@@ -439,10 +488,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div className="settings-line">
-            <span>Operator sign-in</span>
-            <Link href="/login" className="text-link" onClick={dismiss}>
-              <LogIn size={14} /> Open sign-in screen
-            </Link>
+            <span>Session</span>
+            {session.isAuthenticated ? (
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  dismiss();
+                  await adapter.signOut();
+                  router.replace('/login');
+                }}
+              >
+                <LogOut size={14} /> Sign out
+              </button>
+            ) : (
+              <Link href="/login" className="text-link" onClick={dismiss}>
+                <LogIn size={14} /> Open sign-in screen
+              </Link>
+            )}
           </div>
         </Dialog>
       )}

@@ -1,10 +1,12 @@
 /**
  * Application configuration for ZypoOps One Operations Console.
  *
- * Security boundary:
+ * Batch 2 (Wave A) Security & Startup Rules:
+ * - Normal application startup ALWAYS runs in 'api' mode (login-first).
+ * - Never silently falls back to synthetic dev fixtures.
+ * - 'dev-fixture' mode is enabled ONLY when NEXT_PUBLIC_ZYPOOPS_DATA_SOURCE
+ *   is explicitly set to 'dev-fixture' (e.g. isolated Playwright UI tests).
  * - Never embed credentials, signing keys, or synthetic identity tokens here.
- * - Production builds fail closed to 'api' mode unless explicitly opted into
- *   'dev-fixture' for isolated test/preview verification.
  */
 
 export type DataSourceMode = 'api' | 'dev-fixture';
@@ -16,15 +18,16 @@ export interface AppConfig {
   readonly apiBaseUrl: string | null;
   readonly apiTimeoutMs: number;
   readonly iamConfigured: boolean;
+  readonly idpDisplayName: string;
   readonly defaultTimezone: string;
 }
 
 function resolveDataSourceMode(): DataSourceMode {
   const explicit = process.env.NEXT_PUBLIC_ZYPOOPS_DATA_SOURCE?.trim();
-  if (explicit === 'api' || explicit === 'dev-fixture') {
-    return explicit;
+  if (explicit === 'dev-fixture') {
+    return 'dev-fixture';
   }
-  return process.env.NODE_ENV === 'production' ? 'api' : 'dev-fixture';
+  return 'api';
 }
 
 function resolveApiBaseUrl(): string | null {
@@ -46,19 +49,22 @@ export function getAppConfig(): AppConfig {
   const apiBaseUrl = resolveApiBaseUrl();
   const iamConfigured =
     process.env.NEXT_PUBLIC_ZYPOOPS_IAM_CONFIGURED === 'true';
+  const idpDisplayName =
+    process.env.NEXT_PUBLIC_ZYPOOPS_IDP_NAME?.trim() || 'Zyposoft SSO (OIDC)';
 
   return Object.freeze({
     appName: 'ZypoOps One',
     environmentLabel:
       dataSourceMode === 'dev-fixture'
-        ? 'Dev fixture mode'
+        ? 'Isolated test fixture'
         : apiBaseUrl
-          ? 'API transport configured'
-          : 'API disconnected',
+          ? 'Operations API connected'
+          : 'Operations API disconnected',
     dataSourceMode,
     apiBaseUrl,
     apiTimeoutMs: 12_000,
     iamConfigured,
+    idpDisplayName,
     defaultTimezone: 'Asia/Kolkata',
   });
 }

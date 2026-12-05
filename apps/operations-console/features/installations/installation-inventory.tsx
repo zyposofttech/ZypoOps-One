@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownUp, Cpu, ListFilter } from 'lucide-react';
+import { ArrowDownUp, Cpu, ListFilter, Plus } from 'lucide-react';
+import { hasPermission, useAuth } from '../../auth';
 import { useOperationsApi, useQuery } from '../../data';
 import {
   DataTable,
@@ -22,6 +23,7 @@ const INSTALLATION_FILTERS = [
   'Degraded',
   'Offline',
   'Stale',
+  'Unknown',
   'Expiring',
 ];
 
@@ -39,6 +41,7 @@ export function InstallationInventory({
   initialFilter?: string;
 }) {
   const api = useOperationsApi();
+  const { session } = useAuth();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(
     INSTALLATION_FILTERS.includes(initialFilter) ? initialFilter : '',
@@ -62,11 +65,21 @@ export function InstallationInventory({
       ),
   );
 
+  const canManage = hasPermission(session, 'installations:manage');
+
   return (
     <>
       <PageHeader
         title="Installations"
-        description="Inspect deployed products, evidence freshness and licence coverage across sites."
+        description="Inspect registered products, evidence freshness and licence coverage across sites."
+        action={
+          canManage ? (
+            <Link className="button primary" href="/installations/new">
+              <Plus size={16} />
+              Register installation
+            </Link>
+          ) : undefined
+        }
       />
 
       <section className="panel">
@@ -150,7 +163,7 @@ export function InstallationInventory({
                   <td>
                     <Link
                       className="table-identity"
-                      href={`/sites/${inst.siteId}#${inst.id}`}
+                      href={`/installations/${inst.id}`}
                     >
                       <IconTile icon={Cpu} tone="teal" />
                       <span>
@@ -162,8 +175,14 @@ export function InstallationInventory({
                   <td>
                     <Link href={`/sites/${inst.siteId}`}>{inst.siteName}</Link>
                   </td>
-                  <td className="mono">v{inst.version}</td>
-                  <td>{inst.entitlement.daysRemaining} days</td>
+                  <td className="mono">
+                    {inst.version ? `v${inst.version}` : 'Unverified'}
+                  </td>
+                  <td>
+                    {inst.entitlement.daysRemaining !== null
+                      ? `${inst.entitlement.daysRemaining} days`
+                      : 'Unassigned'}
+                  </td>
                   <td>
                     <StatusBadge value={inst.freshness} />
                   </td>
@@ -193,6 +212,7 @@ export function InstallationInventory({
               onClick={() => {
                 setSearch('');
                 setFilter('');
+                setSort('id');
                 setPage(0);
               }}
             >
