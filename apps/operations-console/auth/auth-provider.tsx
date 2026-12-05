@@ -19,7 +19,7 @@ import type {
   SessionState,
 } from './types';
 
-const PREVIEW_OPERATOR_PROFILE: OperatorProfile = Object.freeze({
+const PREVIEW_OPERATOR_PROFILE: OperatorProfile = Object.freeze<OperatorProfile>({
   subjectId: 'preview-unauthenticated',
   displayName: 'Unauthenticated Preview',
   email: 'iam-pending@zyposoft.internal',
