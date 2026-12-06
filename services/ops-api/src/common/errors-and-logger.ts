@@ -1,9 +1,24 @@
 /**
- * Structured JSON logger for the ZypoOps One Operations API.
- *
- * Emits single-line JSON entries with correlation IDs and safe metadata only.
- * Never logs session tokens, cookies, passwords, authorization headers, or raw SQL params.
+ * Canonical HTTP API error type and structured JSON logger for ZypoOps One.
  */
+
+export class HttpApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly fieldErrors?: Record<string, string>;
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fieldErrors?: Record<string, string>,
+  ) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.fieldErrors = fieldErrors;
+  }
+}
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
@@ -19,10 +34,12 @@ export interface LogEntry {
   readonly durationMs?: number;
   readonly code?: string;
   readonly message?: string;
-  readonly details?: Record<string, string | number | boolean | null | undefined>;
 }
 
-function emit(level: LogLevel, payload: Omit<LogEntry, 'timestamp' | 'level' | 'service'>): void {
+function emit(
+  level: LogLevel,
+  payload: Omit<LogEntry, 'timestamp' | 'level' | 'service'>,
+): void {
   const line = JSON.stringify({
     timestamp: new Date().toISOString(),
     level,
@@ -60,10 +77,5 @@ export function logError(
     err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
       ? (err as { code: string }).code
       : meta.code;
-  emit('error', {
-    event,
-    ...meta,
-    code,
-    message,
-  });
+  emit('error', { event, ...meta, code, message });
 }

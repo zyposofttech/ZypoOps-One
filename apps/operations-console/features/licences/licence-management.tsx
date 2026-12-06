@@ -1,75 +1,53 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, KeyRound, Plus, ShieldAlert } from 'lucide-react';
-import { useDataLayer } from '../../data';
+import {
+  useMutation,
+  useOperationsApi,
+  useQuery,
+  useQueryClient,
+} from '../../data';
 import {
   Button,
   DataTable,
   EmptyState,
+  ErrorState,
   PageHeader,
   Select,
   Skeleton,
+  useToast,
 } from '../../components/ui';
 
-export interface LicenceListRecord {
-  id: string;
-  recordType: 'PROPOSAL' | 'SIGNED_ENTITLEMENT';
-  customerId: string;
-  customerName: string;
-  siteId: string;
-  siteName: string;
-  productKey: string;
-  productName: string;
-  editionLabel: string;
-  validFrom: string | null;
-  validUntil: string;
-  status: string;
-  continuityPolicy: string;
-  isSignedEffective: boolean;
-}
-
 export function LicenceDirectoryView() {
-  const { config } = useDataLayer();
-  const [items, setItems] = useState<LicenceListRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadTick, setReloadTick] = useState(0);
+  const api = useOperationsApi();
+  const query = useQuery(['licences', 'list'], (signal) =>
+    api.listLicences({ signal }),
+  );
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      if (!config.apiBaseUrl) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const res = await fetch(`${config.apiBaseUrl}/api/v1/licences`, {
-          credentials: 'include',
-        });
-        if (!res.ok) {
-          const err = (await res.json().catch(() => ({}))) as { message?: string };
-          if (active) setLoadError(err.message ?? `Failed to load licences (HTTP ${res.status}).`);
-          return;
-        }
-        if (active) setItems((await res.json()) as LicenceListRecord[]);
-      } catch {
-        if (active) setLoadError('Could not reach the Operations API to load licences.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [config.apiBaseUrl, reloadTick]);
+  if (query.isLoading) return <Skeleton label="Loading licence directory" />;
 
-  if (loading) return <Skeleton label="Loading licence directory" />;
+  if (query.isError) {
+    return (
+      <>
+        <PageHeader
+          title="Licence management"
+          description="Signed entitlements and controlled licence proposals. Unsigned drafts are never counted as active licences."
+        />
+        <section className="panel">
+          <ErrorState
+            title="Could not load licences"
+            error={query.error}
+            onRetry={query.refetch}
+          />
+        </section>
+      </>
+    );
+  }
+
+  const items = query.data ?? [];
 
   return (
     <>
@@ -92,14 +70,7 @@ export function LicenceDirectoryView() {
       </div>
 
       <section className="panel">
-        {loadError ? (
-          <div className="panel-pad">
-            <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 12 }}>
-              <p>{loadError}</p>
-            </div>
-            <Button size="sm" onClick={() => setReloadTick((n) => n + 1)}>Retry</Button>
-          </div>
-        ) : items.length === 0 ? (
+        {items.length === 0 ? (
           <EmptyState
             title="No licences or proposals yet"
             description="Prepare a durable licence proposal for a registered customer site and product."
@@ -151,10 +122,20 @@ export function LicenceDirectoryView() {
 
 export function LicenceCreateView() {
   const router = useRouter();
-  const { config } = useDataLayer();
-  const [customers, setCustomers] = useState<Array<{ id: string; name?: string; legalName?: string }>>([]);
-  const [sites, setSites] = useState<Array<{ id: string; customerId: string; name: string }>>([]);
-  const [products, setProducts] = useState<Array<{ id: string; name: string; productKey: string }>>([]);
+  const api = useOperationsApi();
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
+
+  const customersQuery = useQuery(['customers', 'for-licence'], (signal) =>
+    api.listCustomers({ page: 0, pageSize: 100 }, { signal }),
+  );
+  const sitesQuery = useQuery(['sites', 'for-licence'], (signal) =>
+    api.listSites({ page: 0, pageSize: 100 }, { signal }),
+  );
+  const productsQuery = useQuery(['products', 'for-licence'], (signal) =>
+    api.listCatalogueProducts({ signal }),
+  );
+
   const [customerId, setCustomerId] = useState('');
   const [siteId, setSiteId] = useState('');
   const [productId, setProductId] = useState('');
@@ -164,57 +145,33 @@ export function LicenceCreateView() {
   );
   const [status, setStatus] = useState<'DRAFT' | 'PROPOSED'>('PROPOSED');
   const [notes, setNotes] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!config.apiBaseUrl) return;
-    void Promise.all([
-      fetch(`${config.apiBaseUrl}/api/v1/customers?pageSize=100`, { credentials: 'include' }).then((r) => r.ok ? r.json() : { items: [] }),
-      fetch(`${config.apiBaseUrl}/api/v1/sites`, { credentials: 'include' }).then((r) => r.ok ? r.json() : { items: [] }),
-      fetch(`${config.apiBaseUrl}/api/v1/products`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-    ]).then(([c, s, p]) => {
-      setCustomers(c.items ?? []);
-      setSites(s.items ?? []);
-      setProducts(Array.isArray(p) ? p : []);
-    });
-  }, [config.apiBaseUrl]);
+  const createMutation = useMutation(
+    (
+      input: {
+        customerId: string;
+        siteId: string;
+        productId: string;
+        validFrom: string;
+        validUntil: string;
+        status: 'DRAFT' | 'PROPOSED';
+        notes: string;
+      },
+      signal,
+    ) => api.createLicenceProposal(input, { signal }),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(['licences']);
+        notify({ title: 'Licence proposal saved', description: 'Proposal recorded in PostgreSQL.', tone: 'success' });
+        router.push('/licences');
+      },
+    },
+  );
 
+  const customers = customersQuery.data?.items ?? [];
+  const sites = sitesQuery.data?.items ?? [];
+  const products = productsQuery.data ?? [];
   const filteredSites = sites.filter((s) => !customerId || s.customerId === customerId);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!config.apiBaseUrl) {
-      setError('Operations API is not connected.');
-      return;
-    }
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await fetch(`${config.apiBaseUrl}/api/v1/licences`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerId,
-          siteId,
-          productId,
-          validFrom: new Date(validFrom).toISOString(),
-          validUntil: new Date(validUntil).toISOString(),
-          status,
-          notes,
-        }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { message?: string };
-      if (!res.ok) {
-        setError(body.message ?? 'Could not save licence proposal.');
-        return;
-      }
-      router.push('/licences');
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <>
@@ -229,12 +186,26 @@ export function LicenceCreateView() {
       />
 
       <section className="panel panel-pad" style={{ maxWidth: 680 }}>
-        {error && (
+        {createMutation.error && (
           <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 16 }}>
-            <p>{error}</p>
+            <p>{createMutation.error.message}</p>
           </div>
         )}
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createMutation.mutateAsync({
+              customerId,
+              siteId,
+              productId,
+              validFrom: new Date(validFrom).toISOString(),
+              validUntil: new Date(validUntil).toISOString(),
+              status,
+              notes,
+            });
+          }}
+          style={{ display: 'grid', gap: 16 }}
+        >
           <div>
             <label htmlFor="lic-cust" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Customer organisation
@@ -247,10 +218,12 @@ export function LicenceCreateView() {
                 setCustomerId(e.target.value);
                 setSiteId('');
               }}
-                          >
+            >
               <option value="">Select customer…</option>
               {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.legalName ?? c.name ?? c.id}</option>
+                <option key={c.id} value={c.id}>
+                  {c.legalName}
+                </option>
               ))}
             </Select>
           </div>
@@ -258,15 +231,12 @@ export function LicenceCreateView() {
             <label htmlFor="lic-site" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Target site
             </label>
-            <Select
-              id="lic-site"
-              required
-              value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-                          >
+            <Select id="lic-site" required value={siteId} onChange={(e) => setSiteId(e.target.value)}>
               <option value="">Select site…</option>
               {filteredSites.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
               ))}
             </Select>
           </div>
@@ -274,15 +244,12 @@ export function LicenceCreateView() {
             <label htmlFor="lic-prod" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Product
             </label>
-            <Select
-              id="lic-prod"
-              required
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-                          >
+            <Select id="lic-prod" required value={productId} onChange={(e) => setProductId(e.target.value)}>
               <option value="">Select product…</option>
               {products.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.productKey})</option>
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.productKey})
+                </option>
               ))}
             </Select>
           </div>
@@ -324,7 +291,7 @@ export function LicenceCreateView() {
               id="lic-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as 'DRAFT' | 'PROPOSED')}
-                          >
+            >
               <option value="DRAFT">Draft</option>
               <option value="PROPOSED">Proposed (ready for review)</option>
             </Select>
@@ -343,7 +310,7 @@ export function LicenceCreateView() {
             />
           </div>
           <div>
-            <Button type="submit" variant="primary" loading={submitting} icon={<KeyRound size={15} />}>
+            <Button type="submit" variant="primary" loading={createMutation.isPending} icon={<KeyRound size={15} />}>
               Save licence proposal
             </Button>
           </div>
@@ -354,63 +321,48 @@ export function LicenceCreateView() {
 }
 
 export function LicenceDetailView({ licenceId }: { licenceId: string }) {
-  const { config } = useDataLayer();
-  const [record, setRecord] = useState<LicenceListRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const api = useOperationsApi();
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
   const [gateNote, setGateNote] = useState<string | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
-  const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  async function loadRecord() {
-    if (!config.apiBaseUrl) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const r = await fetch(`${config.apiBaseUrl}/api/v1/licences/${licenceId}`, { credentials: 'include' });
-      const payload = r.ok ? ((await r.json()) as { licence?: LicenceListRecord }) : null;
-      setRecord(payload?.licence ?? null);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const query = useQuery(['licences', 'detail', licenceId], (signal) =>
+    api.getLicenceById(licenceId, { signal }),
+  );
 
-  useEffect(() => {
-    void loadRecord();
-  }, [config.apiBaseUrl, licenceId]);
+  const transitionMutation = useMutation(
+    (nextStatus: 'PROPOSED' | 'APPROVED_PENDING_SIGNING' | 'REJECTED' | 'SUPERSEDED', signal) =>
+      api.transitionLicenceStatus(licenceId, nextStatus, { signal }),
+    {
+      onSuccess: (updated) => {
+        queryClient.invalidateQueries(['licences']);
+        notify({
+          title: 'Proposal status updated',
+          description: `Transitioned to ${updated.licence.status}.`,
+          tone: 'success',
+        });
+      },
+    },
+  );
 
-  async function transitionStatus(nextStatus: 'PROPOSED' | 'APPROVED_PENDING_SIGNING' | 'REJECTED' | 'SUPERSEDED') {
-    if (!config.apiBaseUrl) return;
-    setStatusError(null);
-    setUpdatingStatus(true);
-    try {
-      const res = await fetch(`${config.apiBaseUrl}/api/v1/licences/${licenceId}/status`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { message?: string };
-        setStatusError(err.message ?? 'Could not transition proposal status.');
-        return;
-      }
-      await loadRecord();
-    } finally {
-      setUpdatingStatus(false);
-    }
-  }
-
-  if (loading) return <Skeleton label="Loading licence details" />;
-  if (!record) {
+  if (query.isLoading) return <Skeleton label="Loading licence details" />;
+  if (query.isError || !query.data?.licence) {
     return (
       <section className="panel">
-        <EmptyState title="Licence record not found" description="No matching entitlement or proposal exists in your authorised scope.">
-          <Link href="/licences" className="button primary">Back to licences</Link>
-        </EmptyState>
+        <ErrorState
+          title="Licence record not found"
+          error={query.error}
+          onRetry={query.error?.code === 'NOT_FOUND' ? undefined : query.refetch}
+        >
+          <Link href="/licences" className="button primary">
+            Back to licences
+          </Link>
+        </ErrorState>
       </section>
     );
   }
+
+  const record = query.data.licence;
 
   return (
     <>
@@ -435,27 +387,45 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
         <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 14 }}>
           Valid until: <strong>{new Date(record.validUntil).toLocaleDateString()}</strong>. Historical clinical access is preserved in <code>WARN_ONLY</code> mode upon expiry or connectivity loss.
         </p>
-        {statusError && (
+        {transitionMutation.error && (
           <div className="auth-alert auth-alert-error" role="alert" style={{ marginTop: 14 }}>
-            <p>{statusError}</p>
+            <p>{transitionMutation.error.message}</p>
           </div>
         )}
         <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {record.recordType === 'PROPOSAL' && record.status === 'DRAFT' && (
-            <Button size="sm" variant="primary" loading={updatingStatus} onClick={() => void transitionStatus('PROPOSED')}>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={transitionMutation.isPending}
+              onClick={() => void transitionMutation.mutateAsync('PROPOSED')}
+            >
               Submit proposal
             </Button>
           )}
           {record.recordType === 'PROPOSAL' && record.status === 'PROPOSED' && (
-            <Button size="sm" variant="primary" loading={updatingStatus} onClick={() => void transitionStatus('APPROVED_PENDING_SIGNING')}>
-              Approve pending signing
+            <Button
+              size="sm"
+              variant="primary"
+              loading={transitionMutation.isPending}
+              onClick={() => void transitionMutation.mutateAsync('APPROVED_PENDING_SIGNING')}
+            >
+              Approve proposal
             </Button>
           )}
-          {record.recordType === 'PROPOSAL' && (record.status === 'DRAFT' || record.status === 'PROPOSED' || record.status === 'APPROVED_PENDING_SIGNING') && (
-            <Button size="sm" variant="danger" loading={updatingStatus} onClick={() => void transitionStatus('REJECTED')}>
-              Reject proposal
-            </Button>
-          )}
+          {record.recordType === 'PROPOSAL' &&
+            (record.status === 'DRAFT' ||
+              record.status === 'PROPOSED' ||
+              record.status === 'APPROVED') && (
+              <Button
+                size="sm"
+                variant="danger"
+                loading={transitionMutation.isPending}
+                onClick={() => void transitionMutation.mutateAsync('REJECTED')}
+              >
+                Revoke proposal
+              </Button>
+            )}
           <Button
             disabled
             onClick={() =>

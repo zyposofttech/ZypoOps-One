@@ -1,3 +1,0 @@
-apps/operations-console/components/customer.tsx
-apps/operations-console/components/dashboard.tsx
-apps/operations-console/components/directory.tsx

@@ -29,6 +29,8 @@ interface CacheEntry<T = unknown> {
   error?: OperationsError;
   updatedAt: number;
   inFlight?: Promise<T>;
+  inFlightController?: AbortController;
+  inFlightWaiters?: number;
 }
 
 type CacheListener = () => void;
@@ -108,6 +110,10 @@ export class QueryClient {
     fetcher: (signal: AbortSignal) => Promise<T>,
     options: { signal?: AbortSignal; force?: boolean; staleTimeMs?: number } = {},
   ): Promise<T> {
+    if (options.signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+
     const serialized = this.serializeKey(key);
     const existing = this.cache.get(serialized) as CacheEntry<T> | undefined;
 
@@ -119,52 +125,104 @@ export class QueryClient {
       return existing.data;
     }
 
-    if (!options.force && existing?.inFlight) {
-      return existing.inFlight;
-    }
+    let entry: CacheEntry<T>;
+    if (!options.force && existing?.inFlight && !existing.inFlightController?.signal.aborted) {
+      entry = existing;
+      entry.inFlightWaiters = (entry.inFlightWaiters ?? 0) + 1;
+    } else {
+      const controller = new AbortController();
+      const createdEntry: CacheEntry<T> = {
+        data: existing?.data,
+        error: existing?.error,
+        updatedAt: existing?.updatedAt ?? 0,
+        inFlightController: controller,
+        inFlightWaiters: 1,
+      };
 
-    const controller = new AbortController();
-    const onAbort = () => controller.abort();
-    options.signal?.addEventListener('abort', onAbort, { once: true });
-
-    const promise = fetcher(controller.signal)
-      .then((data) => {
-        this.cache.set(serialized, {
-          data,
-          error: undefined,
-          updatedAt: Date.now(),
-        });
-        this.notify(serialized);
-        return data;
-      })
-      .catch((rawError) => {
-        const error = toOperationsError(rawError);
-        if (error.code !== 'REQUEST_ABORTED') {
+      const basePromise = fetcher(controller.signal)
+        .then((data) => {
           this.cache.set(serialized, {
-            data: existing?.data,
-            error,
-            updatedAt: 0,
+            data,
+            error: undefined,
+            updatedAt: Date.now(),
           });
           this.notify(serialized);
-        }
-        throw error;
-      })
-      .finally(() => {
-        options.signal?.removeEventListener('abort', onAbort);
-        const current = this.cache.get(serialized);
-        if (current?.inFlight === promise) {
-          this.cache.set(serialized, { ...current, inFlight: undefined });
-        }
-      });
+          return data;
+        })
+        .catch((rawError) => {
+          const error = toOperationsError(rawError);
+          if (error.code !== 'REQUEST_ABORTED') {
+            this.cache.set(serialized, {
+              data: existing?.data,
+              error,
+              updatedAt: 0,
+            });
+            this.notify(serialized);
+          }
+          throw error;
+        })
+        .finally(() => {
+          const current = this.cache.get(serialized);
+          if (current?.inFlight === basePromise) {
+            this.cache.set(serialized, {
+              ...current,
+              inFlight: undefined,
+              inFlightController: undefined,
+              inFlightWaiters: 0,
+            });
+          }
+        });
 
-    this.cache.set(serialized, {
-      data: existing?.data,
-      error: existing?.error,
-      updatedAt: existing?.updatedAt ?? 0,
-      inFlight: promise,
+      createdEntry.inFlight = basePromise;
+      this.cache.set(serialized, createdEntry);
+      entry = createdEntry;
+    }
+
+    const basePromise = entry.inFlight!;
+    if (!options.signal) {
+      return basePromise;
+    }
+
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      const callerSignal = options.signal!;
+
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        entry.inFlightWaiters = Math.max(0, (entry.inFlightWaiters ?? 1) - 1);
+        if (entry.inFlightWaiters === 0) {
+          const current = this.cache.get(serialized);
+          if (current?.inFlight === basePromise) {
+            this.cache.set(serialized, {
+              ...current,
+              inFlight: undefined,
+              inFlightController: undefined,
+              inFlightWaiters: 0,
+            });
+          }
+          entry.inFlightController?.abort();
+        }
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+
+      callerSignal.addEventListener('abort', onAbort, { once: true });
+
+      basePromise.then(
+        (data) => {
+          if (settled) return;
+          settled = true;
+          callerSignal.removeEventListener('abort', onAbort);
+          resolve(data);
+        },
+        (err) => {
+          if (settled) return;
+          settled = true;
+          callerSignal.removeEventListener('abort', onAbort);
+          reject(err);
+        },
+      );
     });
-
-    return promise;
   }
 
   private notify(serialized: string): void {
@@ -288,12 +346,16 @@ export function useQuery<T>(
       })
       .catch((rawError) => {
         const error = toOperationsError(rawError);
-        if (!controller.signal.aborted && error.code !== 'REQUEST_ABORTED') {
-          setState((prev) => ({
-            data: prev.data,
-            error,
-            isFetching: false,
-          }));
+        if (!controller.signal.aborted) {
+          if (error.code === 'REQUEST_ABORTED') {
+            setReloadTick((t) => t + 1);
+          } else {
+            setState((prev) => ({
+              data: prev.data,
+              error,
+              isFetching: false,
+            }));
+          }
         }
       });
 

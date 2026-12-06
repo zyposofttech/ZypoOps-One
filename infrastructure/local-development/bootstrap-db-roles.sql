@@ -1,20 +1,30 @@
--- Idempotent Pre-Migration Database Role Bootstrap (ZOP-F-003)
--- Must execute BEFORE `prisma migrate deploy` on any fresh PostgreSQL database.
--- Provisions restricted non-owner roles so Migration 008 and runtime RLS never fail.
+-- Idempotent PostgreSQL role bootstrap for ZypoOps One (R1.C / ZOP-F-003 & ZOP-F-002).
+-- Run as database superuser/owner (e.g., zop_admin) BEFORE `prisma migrate deploy`.
+-- Keeps migration/bootstrap identities separate from the non-owner runtime role `zop_runtime`.
 
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zop_migrate') THEN
-    CREATE ROLE zop_migrate LOGIN PASSWORD 'zop_migrate_local_dev';
+    CREATE ROLE zop_migrate NOLOGIN;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zop_runtime') THEN
-    CREATE ROLE zop_runtime LOGIN PASSWORD 'zop_runtime_local_dev' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+    CREATE ROLE zop_runtime NOLOGIN NOBYPASSRLS;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zop_synthetic_provision') THEN
-    CREATE ROLE zop_synthetic_provision LOGIN PASSWORD 'zop_synth_local_dev' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+    CREATE ROLE zop_synthetic_provision NOLOGIN NOBYPASSRLS;
   END IF;
 END $$;
+
+ALTER ROLE zop_runtime NOBYPASSRLS;
 
 CREATE SCHEMA IF NOT EXISTS zop;
 GRANT USAGE ON SCHEMA zop TO zop_runtime, zop_synthetic_provision;
 GRANT ALL ON SCHEMA zop TO zop_migrate;
+
+-- Allow zop_admin to switch into zop_runtime via SET LOCAL ROLE zop_runtime inside scoped transactions
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zop_admin') THEN
+    GRANT zop_runtime TO zop_admin;
+  END IF;
+END $$;

@@ -1,5 +1,19 @@
-# Files to remove or untrack locally during Consolidated Engineering Recovery v1.0 (ZOP-F-014, ZOP-F-016)
+# Files to delete locally after extracting ZypoOps-One-Engineering-Recovery-v1.1.zip
+# 1. Superseded legacy raw HTTP handlers (replaced by services/ops-api/src/ NestJS modules)
+services/ops-api/http/admin-catalogue-handlers.ts
+services/ops-api/http/handlers.ts
+services/ops-api/http/site-install-handlers.ts
+services/ops-api/http/session.ts
+services/ops-api/http/oidc.ts
+services/ops-api/http/oidc-state.ts
+services/ops-api/http/keycloak-admin.ts
+services/ops-api/http/logger.ts
+services/ops-api/http/ops-nest-adapter.ts
+
+# 2. Obsolete frontend fixture shim & duplicate lockfile / hygiene artifacts
 apps/operations-console/lib/fleet.ts
 apps/operations-console/pnpm-lock.yaml
-apps/operations-console/.env.local
 REMOVED_FILES.txt
+
+# 3. Tracked-file removal ONLY (keep your local file on disk; untrack from git with `git rm --cached`)
+# git rm --cached apps/operations-console/.env.local

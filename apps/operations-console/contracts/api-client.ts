@@ -34,6 +34,76 @@ import type {
 import { OperationsError, toOperationsError } from './errors';
 import type { PageQuery, PaginatedResult } from './pagination';
 
+
+export interface ProductCatalogueRecord {
+  readonly id: string;
+  readonly productKey: string;
+  readonly productCode: string;
+  readonly name: string;
+  readonly description: string;
+  readonly category: string;
+  readonly supportedProfiles: readonly string[];
+  readonly lifecycleStatus: string;
+  readonly editionCount: number;
+  readonly installationCount: number;
+  readonly entitlementCount: number;
+}
+
+export interface ProductDetailPayload {
+  readonly product: ProductCatalogueRecord;
+  readonly editions: readonly {
+    readonly id: string;
+    readonly editionCode: string;
+    readonly name: string;
+    readonly lifecycleStatus: string;
+    readonly versionNo: number;
+    readonly modules?: readonly { readonly id: string; readonly moduleKey: string; readonly name: string }[];
+  }[];
+  readonly modules: readonly {
+    readonly id: string;
+    readonly moduleKey: string;
+    readonly name: string;
+    readonly lifecycleStatus: string;
+  }[];
+}
+
+export interface LicenceRecord {
+  readonly id: string;
+  readonly recordType: 'PROPOSAL' | 'SIGNED_ENTITLEMENT';
+  readonly customerId: string;
+  readonly customerName: string;
+  readonly siteId: string;
+  readonly siteName: string;
+  readonly productKey: string;
+  readonly productName: string;
+  readonly editionLabel: string;
+  readonly validFrom: string | null;
+  readonly validUntil: string;
+  readonly status: string;
+  readonly continuityPolicy: string;
+  readonly isSignedEffective: boolean;
+}
+
+export interface OperatorProfilePayload {
+  readonly operatorId: string;
+  readonly subjectId: string;
+  readonly issuer: string;
+  readonly displayName: string;
+  readonly email: string;
+  readonly roles: readonly string[];
+  readonly permissions: readonly string[];
+  readonly authorizedTenants: readonly string[];
+  readonly authorizedSites: readonly { readonly tenantId: string; readonly siteId: string | null }[];
+  readonly keycloakAccountUrl: string;
+  readonly sessions: readonly {
+    readonly id: string;
+    readonly isCurrent: boolean;
+    readonly issuedAt: string;
+    readonly lastActivityAt: string;
+    readonly expiresAt: string;
+  }[];
+}
+
 export interface RequestOptions {
   readonly signal?: AbortSignal;
 }
@@ -152,6 +222,55 @@ export interface OperationsApiClient {
     term: string,
     options?: RequestOptions,
   ): Promise<readonly GlobalSearchResult[]>;
+  listCatalogueProducts(options?: RequestOptions): Promise<readonly ProductCatalogueRecord[]>;
+  getProductById(productId: string, options?: RequestOptions): Promise<ProductDetailPayload>;
+  createProduct(
+    input: { name: string; productKey: string; productCode?: string; category?: string; description?: string; supportedProfiles?: readonly string[] },
+    options?: RequestOptions,
+  ): Promise<ProductCatalogueRecord>;
+  updateProduct(
+    productId: string,
+    input: { name?: string; category?: string; description?: string; lifecycleStatus?: string },
+    options?: RequestOptions,
+  ): Promise<ProductDetailPayload>;
+  createProductEdition(
+    productId: string,
+    input: { editionCode: string; name: string; moduleIds?: readonly string[] },
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  createProductModule(
+    productId: string,
+    input: { moduleKey: string; name: string },
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+
+  listLicences(options?: RequestOptions): Promise<readonly LicenceRecord[]>;
+  getLicenceById(licenceId: string, options?: RequestOptions): Promise<{ licence: LicenceRecord }>;
+  createLicenceProposal(
+    input: { customerId: string; siteId: string; productId: string; validFrom: string; validUntil: string; status: 'DRAFT' | 'PROPOSED'; notes?: string },
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  transitionLicenceStatus(
+    licenceId: string,
+    status: 'PROPOSED' | 'APPROVED' | 'REVOKED',
+    options?: RequestOptions,
+  ): Promise<{ licence: LicenceRecord }>;
+
+  getMyProfile(options?: RequestOptions): Promise<OperatorProfilePayload>;
+  revokeMyOtherSessions(options?: RequestOptions): Promise<{ revokedCount: number }>;
+
+  retryOperatorInvite(operatorId: string, options?: RequestOptions): Promise<OperatorAccountRecord>;
+  addOperatorAssignment(
+    operatorId: string,
+    input: { tenantId: string; roleCode: string; siteId: string | null },
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  removeOperatorAssignment(
+    operatorId: string,
+    assignmentId: string,
+    options?: RequestOptions,
+  ): Promise<{ removed: boolean }>;
+
 }
 
 function buildQueryString(query?: PageQuery): string {
@@ -445,4 +564,159 @@ export class HttpOperationsApiClient implements OperationsApiClient {
       { signal: options?.signal },
     );
   }
+
+  listCatalogueProducts(options?: RequestOptions) {
+    return this.requestJson<readonly ProductCatalogueRecord[]>('/api/v1/products', {
+      signal: options?.signal,
+    });
+  }
+
+  getProductById(productId: string, options?: RequestOptions) {
+    return this.requestJson<ProductDetailPayload>(
+      `/api/v1/products/${encodeURIComponent(productId)}`,
+      { signal: options?.signal },
+    );
+  }
+
+  createProduct(
+    input: { name: string; productKey: string; productCode?: string; category?: string; description?: string; supportedProfiles?: readonly string[] },
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<ProductCatalogueRecord>('/api/v1/products', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  updateProduct(
+    productId: string,
+    input: { name?: string; category?: string; description?: string; lifecycleStatus?: string },
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<ProductDetailPayload>(
+      `/api/v1/products/${encodeURIComponent(productId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  createProductEdition(
+    productId: string,
+    input: { editionCode: string; name: string; moduleIds?: readonly string[] },
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<{ id: string }>(
+      `/api/v1/products/${encodeURIComponent(productId)}/editions`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  createProductModule(
+    productId: string,
+    input: { moduleKey: string; name: string },
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<{ id: string }>(
+      `/api/v1/products/${encodeURIComponent(productId)}/modules`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  listLicences(options?: RequestOptions) {
+    return this.requestJson<readonly LicenceRecord[]>('/api/v1/licences', {
+      signal: options?.signal,
+    });
+  }
+
+  getLicenceById(licenceId: string, options?: RequestOptions) {
+    return this.requestJson<{ licence: LicenceRecord }>(
+      `/api/v1/licences/${encodeURIComponent(licenceId)}`,
+      { signal: options?.signal },
+    );
+  }
+
+  createLicenceProposal(
+    input: { customerId: string; siteId: string; productId: string; validFrom: string; validUntil: string; status: 'DRAFT' | 'PROPOSED'; notes?: string },
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<{ id: string }>('/api/v1/licences', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  transitionLicenceStatus(
+    licenceId: string,
+    status: 'PROPOSED' | 'APPROVED' | 'REVOKED',
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<{ licence: LicenceRecord }>(
+      `/api/v1/licences/${encodeURIComponent(licenceId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  getMyProfile(options?: RequestOptions) {
+    return this.requestJson<OperatorProfilePayload>('/api/v1/profile/me', {
+      signal: options?.signal,
+    });
+  }
+
+  revokeMyOtherSessions(options?: RequestOptions) {
+    return this.requestJson<{ revokedCount: number }>(
+      '/api/v1/profile/revoke-other-sessions',
+      { method: 'POST', signal: options?.signal },
+    );
+  }
+
+  retryOperatorInvite(operatorId: string, options?: RequestOptions) {
+    return this.requestJson<OperatorAccountRecord>(
+      `/api/v1/operators/${encodeURIComponent(operatorId)}/retry-invite`,
+      { method: 'POST', signal: options?.signal },
+    );
+  }
+
+  addOperatorAssignment(
+    operatorId: string,
+    input: { tenantId: string; roleCode: string; siteId: string | null },
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<{ id: string }>(
+      `/api/v1/operators/${encodeURIComponent(operatorId)}/assignments`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  removeOperatorAssignment(
+    operatorId: string,
+    assignmentId: string,
+    options?: RequestOptions,
+  ) {
+    return this.requestJson<{ removed: boolean }>(
+      `/api/v1/operators/${encodeURIComponent(operatorId)}/assignments/${encodeURIComponent(assignmentId)}`,
+      { method: 'DELETE', signal: options?.signal },
+    );
+  }
+
 }

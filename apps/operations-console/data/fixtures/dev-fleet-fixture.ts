@@ -1353,4 +1353,39 @@ export class DevFixtureOperationsApiClient implements OperationsApiClient {
       )
       .slice(0, 12);
   }
+
+  async listCatalogueProducts() { return []; }
+  async getProductById(): Promise<never> { throw new OperationsError({ code: 'NOT_FOUND', message: 'Product not found in fixture mode.', retryable: false }); }
+  async createProduct(): Promise<never> { throw new OperationsError({ code: 'TRANSPORT_DISCONNECTED', message: 'Product creation requires live API mode.', retryable: false }); }
+  async updateProduct(): Promise<never> { throw new OperationsError({ code: 'TRANSPORT_DISCONNECTED', message: 'Product edit requires live API mode.', retryable: false }); }
+  async createProductEdition(): Promise<never> { throw new OperationsError({ code: 'TRANSPORT_DISCONNECTED', message: 'Edition creation requires live API mode.', retryable: false }); }
+  async createProductModule(): Promise<never> { throw new OperationsError({ code: 'TRANSPORT_DISCONNECTED', message: 'Module creation requires live API mode.', retryable: false }); }
+  async listLicences() { return []; }
+  async getLicenceById(): Promise<never> { throw new OperationsError({ code: 'NOT_FOUND', message: 'Licence not found in fixture mode.', retryable: false }); }
+  async createLicenceProposal(): Promise<never> { throw new OperationsError({ code: 'TRANSPORT_DISCONNECTED', message: 'Licence proposal requires live API mode.', retryable: false }); }
+  async transitionLicenceStatus(): Promise<never> { throw new OperationsError({ code: 'TRANSPORT_DISCONNECTED', message: 'Licence transition requires live API mode.', retryable: false }); }
+  async getMyProfile() {
+    return {
+      operatorId: 'fixture-op',
+      subjectId: 'fixture-sub',
+      issuer: 'fixture',
+      displayName: 'Fixture Operator',
+      email: 'operator@fixture.local',
+      roles: ['operations_admin'],
+      permissions: [],
+      authorizedTenants: [],
+      authorizedSites: [],
+      keycloakAccountUrl: '',
+      sessions: [],
+    };
+  }
+  async revokeMyOtherSessions() { return { revokedCount: 0 }; }
+  async retryOperatorInvite(operatorId: string) {
+    const found = this.operators.find((o) => o.id === operatorId);
+    if (!found) throw new OperationsError({ code: 'NOT_FOUND', message: 'Operator not found.', retryable: false });
+    return found;
+  }
+  async addOperatorAssignment() { return { id: 'fixture-assignment' }; }
+  async removeOperatorAssignment() { return { removed: true }; }
+
 }

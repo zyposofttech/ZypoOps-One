@@ -4,71 +4,51 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Package, Plus } from 'lucide-react';
-import { useDataLayer } from '../../data';
+import {
+  useMutation,
+  useOperationsApi,
+  useQuery,
+  useQueryClient,
+} from '../../data';
 import {
   Button,
   DataTable,
   EmptyState,
+  ErrorState,
   PageHeader,
   Select,
   Skeleton,
+  useToast,
 } from '../../components/ui';
 
-export interface ProductCatalogueItem {
-  id: string;
-  productKey: string;
-  productCode: string;
-  name: string;
-  description: string;
-  category: string;
-  supportedProfiles: string[];
-  lifecycleStatus: string;
-  editionCount: number;
-  installationCount: number;
-  entitlementCount: number;
-}
-
 export function ProductDirectoryView() {
-  const { config } = useDataLayer();
-  const [items, setItems] = useState<ProductCatalogueItem[]>([]);
+  const api = useOperationsApi();
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadTick, setReloadTick] = useState(0);
+  const query = useQuery(['products', 'catalogue'], (signal) =>
+    api.listCatalogueProducts({ signal }),
+  );
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      if (!config.apiBaseUrl) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const res = await fetch(`${config.apiBaseUrl}/api/v1/products`, {
-          credentials: 'include',
-        });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { message?: string };
-          if (active) setLoadError(body.message ?? `Failed to load product catalogue (HTTP ${res.status}).`);
-          return;
-        }
-        if (active) {
-          setItems((await res.json()) as ProductCatalogueItem[]);
-        }
-      } catch {
-        if (active) setLoadError('Could not reach the Operations API to load products.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [config.apiBaseUrl, reloadTick]);
+  if (query.isLoading) return <Skeleton label="Loading product catalogue" />;
 
+  if (query.isError) {
+    return (
+      <>
+        <PageHeader
+          title="Product catalogue"
+          description="Product-neutral registry of Zyposoft products, versioned editions, and licensable capabilities."
+        />
+        <section className="panel">
+          <ErrorState
+            title="Could not load product catalogue"
+            error={query.error}
+            onRetry={query.refetch}
+          />
+        </section>
+      </>
+    );
+  }
+
+  const items = query.data ?? [];
   const filtered = items.filter((p) => {
     const q = search.trim().toLowerCase();
     return (
@@ -78,8 +58,6 @@ export function ProductDirectoryView() {
       p.productCode.toLowerCase().includes(q)
     );
   });
-
-  if (loading) return <Skeleton label="Loading product catalogue" />;
 
   return (
     <>
@@ -107,14 +85,7 @@ export function ProductDirectoryView() {
           </div>
         </div>
 
-        {loadError ? (
-          <div className="panel-pad">
-            <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 12 }}>
-              <p>{loadError}</p>
-            </div>
-            <Button size="sm" onClick={() => setReloadTick((n) => n + 1)}>Retry</Button>
-          </div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 ? (
           <EmptyState
             title="No products registered yet"
             description="Create a product catalogue entry to configure editions, capability modules, and licence proposals."
@@ -164,46 +135,46 @@ export function ProductDirectoryView() {
 
 export function ProductCreateView() {
   const router = useRouter();
-  const { config } = useDataLayer();
+  const api = useOperationsApi();
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
   const [name, setName] = useState('');
   const [productKey, setProductKey] = useState('');
   const [productCode, setProductCode] = useState('');
   const [category, setCategory] = useState('Operations Managed');
   const [description, setDescription] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+
+  const createMutation = useMutation(
+    (
+      input: {
+        name: string;
+        productKey: string;
+        productCode: string;
+        category: string;
+        description: string;
+        supportedProfiles: string[];
+      },
+      signal,
+    ) => api.createProduct(input, { signal }),
+    {
+      onSuccess: (created) => {
+        queryClient.invalidateQueries(['products']);
+        notify({ title: 'Product registered', description: created.name, tone: 'success' });
+        router.push(`/products/${created.id}`);
+      },
+    },
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!config.apiBaseUrl) {
-      setError('Operations API is not connected.');
-      return;
-    }
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await fetch(`${config.apiBaseUrl}/api/v1/products`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          productKey,
-          productCode: productCode || productKey.toUpperCase(),
-          category,
-          description,
-          supportedProfiles: ['ON_PREMISE'],
-        }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
-      if (!res.ok) {
-        setError(body.message ?? 'Could not create product.');
-        return;
-      }
-      router.push(`/products/${body.id ?? ''}`);
-    } finally {
-      setSubmitting(false);
-    }
+    await createMutation.mutateAsync({
+      name,
+      productKey,
+      productCode: productCode || productKey.toUpperCase(),
+      category,
+      description,
+      supportedProfiles: ['ON_PREMISE'],
+    });
   }
 
   return (
@@ -219,9 +190,9 @@ export function ProductCreateView() {
       />
 
       <section className="panel panel-pad" style={{ maxWidth: 680 }}>
-        {error && (
+        {createMutation.error && (
           <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 16 }}>
-            <p>{error}</p>
+            <p>{createMutation.error.message}</p>
           </div>
         )}
         <form onSubmit={handleSubmit} className="form-grid" style={{ display: 'grid', gap: 16 }}>
@@ -292,7 +263,7 @@ export function ProductCreateView() {
             />
           </div>
           <div>
-            <Button type="submit" variant="primary" loading={submitting} icon={<Package size={15} />}>
+            <Button type="submit" variant="primary" loading={createMutation.isPending} icon={<Package size={15} />}>
               Create product
             </Button>
           </div>
@@ -303,142 +274,96 @@ export function ProductCreateView() {
 }
 
 export function ProductDetailView({ productId }: { productId: string }) {
-  const { config } = useDataLayer();
-  const [data, setData] = useState<{
-    product: ProductCatalogueItem;
-    editions: Array<{
-      id: string;
-      editionCode: string;
-      name: string;
-      lifecycleStatus: string;
-      versionNo: number;
-      modules?: Array<{ id: string; moduleKey: string; name: string }>;
-    }>;
-    modules: Array<{ id: string; moduleKey: string; name: string; lifecycleStatus: string }>;
-  } | null>(null);
+  const api = useOperationsApi();
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
+
+  const query = useQuery(['products', 'detail', productId], (signal) =>
+    api.getProductById(productId, { signal }),
+  );
+
   const [edCode, setEdCode] = useState('');
   const [edName, setEdName] = useState('');
   const [selectedModIds, setSelectedModIds] = useState<string[]>([]);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [modKey, setModKey] = useState('');
   const [modName, setModName] = useState('');
   const [editName, setEditName] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editLifecycle, setEditLifecycle] = useState('ACTIVE');
-  const [editNotice, setEditNotice] = useState<string | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  async function reload() {
-    if (!config.apiBaseUrl) return;
-    setLoadError(null);
-    try {
-      const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { message?: string };
-        setLoadError(err.message ?? `Failed to load product (HTTP ${res.status}).`);
-        return;
-      }
-      const next = await res.json();
-      setData(next);
-      setEditName(next.product?.name ?? '');
-      setEditCategory(next.product?.category ?? '');
-      setEditDescription(next.product?.description ?? '');
-      setEditLifecycle(next.product?.lifecycleStatus ?? 'ACTIVE');
-    } catch {
-      setLoadError('Could not reach the Operations API.');
-    }
-  }
-
-  async function saveProductMetadata(e: React.FormEvent) {
-    e.preventDefault();
-    if (!config.apiBaseUrl) return;
-    setActionError(null);
-    setEditNotice(null);
-    setSavingEdit(true);
-    try {
-      const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: editName,
-          category: editCategory,
-          description: editDescription,
-          lifecycleStatus: editLifecycle,
-        }),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { message?: string };
-        setActionError(err.message ?? 'Could not update product metadata.');
-        return;
-      }
-      setEditNotice('Product metadata updated.');
-      await reload();
-    } finally {
-      setSavingEdit(false);
-    }
-  }
 
   useEffect(() => {
-    void reload().finally(() => setLoading(false));
-  }, [config.apiBaseUrl, productId]);
-
-  async function addEdition(e: React.FormEvent) {
-    e.preventDefault();
-    if (!config.apiBaseUrl || !edCode || !edName) return;
-    setActionError(null);
-    const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}/editions`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        editionCode: edCode,
-        name: edName,
-        moduleIds: selectedModIds,
-      }),
-    });
-    if (res.ok) {
-      setEdCode('');
-      setEdName('');
-      setSelectedModIds([]);
-      await reload();
-    } else {
-      const err = (await res.json().catch(() => ({}))) as { message?: string };
-      setActionError(err.message ?? 'Could not create edition revision.');
+    if (query.data?.product) {
+      setEditName(query.data.product.name);
+      setEditCategory(query.data.product.category);
+      setEditDescription(query.data.product.description);
+      setEditLifecycle(query.data.product.lifecycleStatus);
     }
-  }
+  }, [query.data]);
 
-  async function addModule(e: React.FormEvent) {
-    e.preventDefault();
-    if (!config.apiBaseUrl || !modKey || !modName) return;
-    const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}/modules`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ moduleKey: modKey, name: modName }),
-    });
-    if (res.ok) {
-      setModKey('');
-      setModName('');
-      await reload();
-    }
-  }
+  const updateMutation = useMutation(
+    (
+      input: { name: string; category: string; description: string; lifecycleStatus: string },
+      signal,
+    ) => api.updateProduct(productId, input, { signal }),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(['products']);
+        notify({ title: 'Product updated', description: 'Metadata and lifecycle saved.', tone: 'success' });
+      },
+    },
+  );
 
-  if (loading) return <Skeleton label="Loading product details" />;
-  if (!data) {
+  const editionMutation = useMutation(
+    (input: { editionCode: string; name: string; moduleIds: string[] }, signal) =>
+      api.createProductEdition(productId, input, { signal }),
+    {
+      onSuccess: () => {
+        setEdCode('');
+        setEdName('');
+        setSelectedModIds([]);
+        queryClient.invalidateQueries(['products']);
+        notify({ title: 'Edition created', description: 'Versioned edition saved.', tone: 'success' });
+      },
+    },
+  );
+
+  const moduleMutation = useMutation(
+    (input: { moduleKey: string; name: string }, signal) =>
+      api.createProductModule(productId, input, { signal }),
+    {
+      onSuccess: () => {
+        setModKey('');
+        setModName('');
+        queryClient.invalidateQueries(['products']);
+        notify({ title: 'Module created', description: 'Capability module added.', tone: 'success' });
+      },
+    },
+  );
+
+  if (query.isLoading) return <Skeleton label="Loading product details" />;
+  if (query.isError || !query.data) {
     return (
       <section className="panel">
-        <EmptyState title="Product not found" description={loadError ?? "The requested product catalogue entry could not be found."}>
-          <Link href="/products" className="button primary">Back to catalogue</Link>
-        </EmptyState>
+        <ErrorState
+          title="Product not found"
+          error={query.error}
+          onRetry={query.error?.code === 'NOT_FOUND' ? undefined : query.refetch}
+        >
+          <Link href="/products" className="button primary">
+            Back to catalogue
+          </Link>
+        </ErrorState>
       </section>
     );
   }
+
+  const data = query.data;
+  const actionError =
+    updateMutation.error?.message ||
+    editionMutation.error?.message ||
+    moduleMutation.error?.message ||
+    null;
 
   return (
     <>
@@ -452,24 +377,60 @@ export function ProductDetailView({ productId }: { productId: string }) {
         }
       />
 
+      {actionError && (
+        <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 16 }}>
+          <p>{actionError}</p>
+        </div>
+      )}
+
       <section className="panel panel-pad" style={{ marginBottom: 18 }}>
         <h2>Product metadata &amp; lifecycle</h2>
-        {editNotice && (
-          <div className="auth-notice" role="status" style={{ marginTop: 10 }}>
-            <p>{editNotice}</p>
-          </div>
-        )}
-        <form onSubmit={saveProductMetadata} style={{ marginTop: 14, display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void updateMutation.mutateAsync({
+              name: editName,
+              category: editCategory,
+              description: editDescription,
+              lifecycleStatus: editLifecycle,
+            });
+          }}
+          style={{
+            marginTop: 14,
+            display: 'grid',
+            gap: 12,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          }}
+        >
           <div>
-            <label htmlFor="edit-prod-name" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Product name</label>
-            <input id="edit-prod-name" value={editName} onChange={(e) => setEditName(e.target.value)} className="search-field" style={{ width: '100%', padding: '0 10px', height: 38 }} required />
+            <label htmlFor="edit-prod-name" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              Product name
+            </label>
+            <input
+              id="edit-prod-name"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="search-field"
+              style={{ width: '100%', padding: '0 10px', height: 38 }}
+              required
+            />
           </div>
           <div>
-            <label htmlFor="edit-prod-cat" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Category</label>
-            <input id="edit-prod-cat" value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="search-field" style={{ width: '100%', padding: '0 10px', height: 38 }} />
+            <label htmlFor="edit-prod-cat" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              Category
+            </label>
+            <input
+              id="edit-prod-cat"
+              value={editCategory}
+              onChange={(e) => setEditCategory(e.target.value)}
+              className="search-field"
+              style={{ width: '100%', padding: '0 10px', height: 38 }}
+            />
           </div>
           <div>
-            <label htmlFor="edit-prod-life" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Lifecycle status</label>
+            <label htmlFor="edit-prod-life" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              Lifecycle status
+            </label>
             <Select id="edit-prod-life" value={editLifecycle} onChange={(e) => setEditLifecycle(e.target.value)}>
               <option value="ACTIVE">ACTIVE</option>
               <option value="DEPRECATED">DEPRECATED</option>
@@ -477,11 +438,21 @@ export function ProductDetailView({ productId }: { productId: string }) {
             </Select>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
-            <label htmlFor="edit-prod-desc" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Description</label>
-            <input id="edit-prod-desc" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="search-field" style={{ width: '100%', padding: '0 10px', height: 38 }} />
+            <label htmlFor="edit-prod-desc" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              Description
+            </label>
+            <input
+              id="edit-prod-desc"
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              className="search-field"
+              style={{ width: '100%', padding: '0 10px', height: 38 }}
+            />
           </div>
           <div>
-            <Button type="submit" size="sm" variant="primary" loading={savingEdit}>Save changes</Button>
+            <Button type="submit" size="sm" variant="primary" loading={updateMutation.isPending}>
+              Save changes
+            </Button>
           </div>
         </form>
       </section>
@@ -492,11 +463,6 @@ export function ProductDetailView({ productId }: { productId: string }) {
           <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
             Modifying or adding editions creates versioned records and never alters existing customer entitlements.
           </p>
-          {actionError && (
-            <div className="auth-alert auth-alert-error" role="alert" style={{ marginTop: 10 }}>
-              <p>{actionError}</p>
-            </div>
-          )}
           <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
             {data.editions.map((ed) => (
               <div key={ed.id} className="batch3-pill" style={{ justifyContent: 'space-between', padding: '9px 12px', flexWrap: 'wrap' }}>
@@ -526,7 +492,18 @@ export function ProductDetailView({ productId }: { productId: string }) {
               })}
             </div>
           )}
-          <form onSubmit={addEdition} style={{ marginTop: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!edCode || !edName) return;
+              void editionMutation.mutateAsync({
+                editionCode: edCode,
+                name: edName,
+                moduleIds: selectedModIds,
+              });
+            }}
+            style={{ marginTop: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}
+          >
             <input
               value={edCode}
               onChange={(e) => setEdCode(e.target.value)}
@@ -541,7 +518,9 @@ export function ProductDetailView({ productId }: { productId: string }) {
               className="search-field"
               style={{ flex: 1, minWidth: 140, padding: '0 10px', height: 36 }}
             />
-            <Button type="submit" size="sm" variant="primary">Add edition</Button>
+            <Button type="submit" size="sm" variant="primary" loading={editionMutation.isPending}>
+              Add edition
+            </Button>
           </form>
         </section>
 
@@ -558,7 +537,14 @@ export function ProductDetailView({ productId }: { productId: string }) {
               </div>
             ))}
           </div>
-          <form onSubmit={addModule} style={{ marginTop: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!modKey || !modName) return;
+              void moduleMutation.mutateAsync({ moduleKey: modKey, name: modName });
+            }}
+            style={{ marginTop: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}
+          >
             <input
               value={modKey}
               onChange={(e) => setModKey(e.target.value)}
@@ -573,7 +559,9 @@ export function ProductDetailView({ productId }: { productId: string }) {
               className="search-field"
               style={{ flex: 1, minWidth: 140, padding: '0 10px', height: 36 }}
             />
-            <Button type="submit" size="sm" variant="primary">Add module</Button>
+            <Button type="submit" size="sm" variant="primary" loading={moduleMutation.isPending}>
+              Add module
+            </Button>
           </form>
         </section>
       </div>

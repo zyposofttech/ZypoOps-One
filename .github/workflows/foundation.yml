@@ -20,7 +20,7 @@ jobs:
       - run: pnpm db:generate
       - run: pnpm exec prisma validate --schema packages/database/schema.prisma
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm test:interop
-      - run: node --test tests/batch3-functional-regression.test.mjs
+      - run: pnpm test:recovery
       - run: go vet ./...
       - name: Linux race regression and named test outcomes
         shell: bash

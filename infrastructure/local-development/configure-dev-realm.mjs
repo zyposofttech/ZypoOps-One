@@ -97,6 +97,10 @@ async function main() {
     actionTokenGeneratedByUserLifespan: 900,
     passwordPolicy:
       'length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername and passwordHistory(3)',
+    webAuthnPolicyRpEntityName: 'ZypoOps One',
+    webAuthnPolicyRpId: '127.0.0.1',
+    webAuthnPolicyUserVerificationRequirement: 'required',
+    webAuthnPolicyCreateTimeout: 60,
     smtpServer,
   };
 
@@ -149,6 +153,110 @@ async function main() {
       `Failed to update client ${CLIENT_ID}: HTTP ${putClient.status}`,
     );
   }
+
+  // 3. Idempotently enable phishing-resistant WebAuthn required action (NO unapproved TOTP fallback)
+  const raRes = await fetch(
+    `${KC_URL}/admin/realms/${REALM}/authentication/required-actions/webauthn-register`,
+    { headers },
+  );
+  if (raRes.ok) {
+    const ra = await raRes.json();
+    await fetch(
+      `${KC_URL}/admin/realms/${REALM}/authentication/required-actions/webauthn-register`,
+      {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ ...ra, enabled: true, defaultAction: true }),
+      },
+    );
+  }
+
+  // 4. Idempotently ensure zypoops-browser-webauthn flow exists and is bound to browserFlow
+  const flowsRes = await fetch(
+    `${KC_URL}/admin/realms/${REALM}/authentication/flows`,
+    { headers },
+  );
+  const existingFlows = flowsRes.ok ? await flowsRes.json() : [];
+  const hasWebAuthnFlow =
+    Array.isArray(existingFlows) &&
+    existingFlows.some((f) => f.alias === 'zypoops-browser-webauthn');
+
+  if (!hasWebAuthnFlow) {
+    await fetch(`${KC_URL}/admin/realms/${REALM}/authentication/flows`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        alias: 'zypoops-browser-webauthn',
+        description:
+          'ZypoOps One browser login with mandatory phishing-resistant WebAuthn MFA',
+        providerId: 'basic-flow',
+        topLevel: true,
+        builtIn: false,
+      }),
+    });
+    await fetch(
+      `${KC_URL}/admin/realms/${REALM}/authentication/flows/zypoops-browser-webauthn/executions/execution`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ provider: 'auth-cookie' }),
+      },
+    );
+    await fetch(
+      `${KC_URL}/admin/realms/${REALM}/authentication/flows/zypoops-browser-webauthn/executions/flow`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          alias: 'zypoops-browser-forms',
+          type: 'basic-flow',
+          description: 'Username/password followed by mandatory WebAuthn MFA',
+        }),
+      },
+    );
+    await fetch(
+      `${KC_URL}/admin/realms/${REALM}/authentication/flows/zypoops-browser-forms/executions/execution`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ provider: 'auth-username-password-form' }),
+      },
+    );
+    await fetch(
+      `${KC_URL}/admin/realms/${REALM}/authentication/flows/zypoops-browser-forms/executions/execution`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ provider: 'webauthn-authenticator' }),
+      },
+    );
+    const execRes = await fetch(
+      `${KC_URL}/admin/realms/${REALM}/authentication/flows/zypoops-browser-webauthn/executions`,
+      { headers },
+    );
+    const execs = execRes.ok ? await execRes.json() : [];
+    for (const ex of Array.isArray(execs) ? execs : []) {
+      const nextReq =
+        ex.providerId === 'auth-cookie' || ex.displayName === 'zypoops-browser-forms'
+          ? 'ALTERNATIVE'
+          : 'REQUIRED';
+      await fetch(
+        `${KC_URL}/admin/realms/${REALM}/authentication/flows/zypoops-browser-webauthn/executions`,
+        {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ ...ex, requirement: nextReq }),
+        },
+      );
+    }
+  }
+
+  // Bind browserFlow to zypoops-browser-webauthn (preserves existing users/credentials)
+  await fetch(`${KC_URL}/admin/realms/${REALM}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ ...updatedRealm, browserFlow: 'zypoops-browser-webauthn' }),
+  });
 
   console.log(`Updated realm '${REALM}' non-destructively:`);
   console.log(`  loginTheme=zypoops, emailTheme=zypoops, resetPasswordAllowed=true`);

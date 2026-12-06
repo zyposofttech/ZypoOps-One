@@ -16,9 +16,11 @@
     "test:tenancy": "node --test tests/tenancy/*.test.ts",
     "db:generate": "prisma generate --schema packages/database/schema.prisma",
     "db:migrate:dev": "prisma migrate deploy --schema packages/database/schema.prisma",
-    "ops:dev": "node services/ops-api/http/server.ts",
+    "ops:dev": "node services/ops-api/src/main.ts",
     "ops:configure-realm": "node infrastructure/local-development/configure-dev-realm.mjs",
-    "ops:provision-operator": "node infrastructure/local-development/provision-first-operator.mjs"
+    "ops:provision-operator": "node infrastructure/local-development/provision-first-operator.mjs",
+    "test:recovery": "node --test tests/batch3-functional-regression.test.mjs",
+    "test:live": "node --test tests/recovery-live-integration.test.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.1.17",
@@ -27,7 +29,8 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "@nestjs/platform-express": "11.1.17"
   },
   "devDependencies": {
     "prisma": "6.19.3",
@@ -35,6 +38,7 @@
     "@types/node": "24.10.1",
     "eslint": "9.39.1",
     "typescript-eslint": "8.48.0",
-    "@eslint/js": "9.39.1"
+    "@eslint/js": "9.39.1",
+    "@types/express": "5.0.0"
   }
 }

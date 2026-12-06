@@ -51,26 +51,72 @@
     }
   ],
   "users": [],
+  "webAuthnPolicyRpEntityName": "ZypoOps One",
+  "webAuthnPolicyRpId": "127.0.0.1",
+  "webAuthnPolicyUserVerificationRequirement": "required",
+  "webAuthnPolicyCreateTimeout": 60,
   "requiredActions": [
     {
       "alias": "webauthn-register",
-      "name": "WebAuthn Register",
+      "name": "Webauthn Register",
       "providerId": "webauthn-register",
       "enabled": true,
       "defaultAction": true,
       "priority": 70,
       "config": {}
-    },
-    {
-      "alias": "CONFIGURE_TOTP",
-      "name": "Configure OTP",
-      "providerId": "CONFIGURE_TOTP",
-      "enabled": true,
-      "defaultAction": false,
-      "priority": 80,
-      "config": {}
     }
   ],
-  "webAuthnPolicyRpEntityName": "ZypoOps One",
-  "webAuthnPolicyUserVerificationRequirement": "required"
+  "authenticationFlows": [
+    {
+      "alias": "zypoops-browser-webauthn",
+      "description": "ZypoOps One browser login with mandatory phishing-resistant WebAuthn MFA",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "flowAlias": "zypoops-browser-forms",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true
+        }
+      ]
+    },
+    {
+      "alias": "zypoops-browser-forms",
+      "description": "Username/password followed by mandatory WebAuthn MFA",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        }
+      ]
+    }
+  ],
+  "browserFlow": "zypoops-browser-webauthn"
 }

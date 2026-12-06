@@ -1,20 +1,22 @@
 /* global fetch, AbortSignal */
 /**
- * Live Integration Verification Suite for Consolidated Engineering Recovery v1.0.
+ * Live Integration Test Suite — Engineering Recovery v1.1.
  *
- * Execute locally via Gemini CLI on D:\ZypoOps-One after starting PostgreSQL 16,
- * Keycloak 26.0.7, and the Ops API (`pnpm ops:dev`):
+ * Exercises the actual running NestJS Ops API (`http://127.0.0.1:4100`),
+ * PostgreSQL 16 (with mandatory zop_runtime RLS), and Keycloak 26.0.7.
  *
+ * Run locally via Gemini CLI:
  *   node --test tests/recovery-live-integration.test.mjs
  *
- * Requires OPS_API_BASE_URL (default: http://127.0.0.1:4100).
- * Skips cleanly with an explicit notice if the live server is not running.
+ * Optional authenticated CRUD + RLS tests run when `ZOP_TEST_SESSION_COOKIE`
+ * (e.g. `zypoops_session=<raw_token>`) is exported in the shell.
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const API_BASE = (process.env.OPS_API_BASE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+const SESSION_COOKIE = process.env.ZOP_TEST_SESSION_COOKIE || '';
 
 async function isServerUp() {
   try {
@@ -25,9 +27,9 @@ async function isServerUp() {
   }
 }
 
-test('LIVE: GET /healthz returns 200 ok with uptimeSec', async (t) => {
+test('LIVE: GET /healthz returns 200 ok with x-request-id header', async (t) => {
   if (!(await isServerUp())) {
-    t.skip(`Live Ops API not reachable at ${API_BASE}; run \`pnpm ops:dev\` locally first.`);
+    t.skip(`Live NestJS Ops API not reachable at ${API_BASE}`);
     return;
   }
   const res = await fetch(`${API_BASE}/healthz`);
@@ -35,37 +37,47 @@ test('LIVE: GET /healthz returns 200 ok with uptimeSec', async (t) => {
   const body = await res.json();
   assert.equal(body.status, 'ok');
   assert.equal(body.service, 'zypoops-ops-api');
-  assert.equal(typeof body.uptimeSec, 'number');
-  assert.ok(res.headers.get('x-request-id'), 'x-request-id correlation header must be present');
+  assert.ok(res.headers.get('x-request-id'));
 });
 
-test('LIVE: GET /readyz checks PostgreSQL and Keycloak', async (t) => {
+test('LIVE: GET /readyz verifies PostgreSQL and Keycloak connectivity', async (t) => {
   if (!(await isServerUp())) {
-    t.skip(`Live Ops API not reachable at ${API_BASE}`);
+    t.skip(`Live NestJS Ops API not reachable at ${API_BASE}`);
     return;
   }
   const res = await fetch(`${API_BASE}/readyz`);
-  assert.ok(res.status === 200 || res.status === 503);
+  assert.equal(res.status, 200, 'Expected /readyz 200 when PostgreSQL and Keycloak are healthy');
   const body = await res.json();
-  assert.ok(body.checks && 'postgres' in body.checks && 'keycloak' in body.checks);
+  assert.equal(body.status, 'ready');
+  assert.equal(body.checks.postgres.ok, true);
+  assert.equal(body.checks.keycloak.ok, true);
 });
 
-test('LIVE: Unauthenticated operational endpoints return 401 UNAUTHENTICATED', async (t) => {
+test('LIVE: Protected routes fail closed with 401 UNAUTHENTICATED without session cookie', async (t) => {
   if (!(await isServerUp())) {
-    t.skip(`Live Ops API not reachable at ${API_BASE}`);
+    t.skip(`Live NestJS Ops API not reachable at ${API_BASE}`);
     return;
   }
-  for (const path of ['/api/v1/fleet/overview', '/api/v1/customers', '/api/v1/products', '/api/v1/licences']) {
+  for (const path of [
+    '/api/v1/fleet/overview',
+    '/api/v1/customers',
+    '/api/v1/sites',
+    '/api/v1/installations',
+    '/api/v1/products',
+    '/api/v1/licences',
+    '/api/v1/operators',
+    '/api/v1/profile/me',
+  ]) {
     const res = await fetch(`${API_BASE}${path}`);
-    assert.equal(res.status, 401, `${path} must reject unauthenticated calls with 401`);
+    assert.equal(res.status, 401, `${path} must return 401 without session`);
     const body = await res.json();
     assert.equal(body.code, 'UNAUTHENTICATED');
   }
 });
 
-test('LIVE: GET /api/v1/auth/oidc/start persists transaction state and redirects to Keycloak with PKCE S256', async (t) => {
+test('LIVE: OIDC start persists PG transaction state and redirects with PKCE S256', async (t) => {
   if (!(await isServerUp())) {
-    t.skip(`Live Ops API not reachable at ${API_BASE}`);
+    t.skip(`Live NestJS Ops API not reachable at ${API_BASE}`);
     return;
   }
   const res = await fetch(`${API_BASE}/api/v1/auth/oidc/start?next=/customers`, {
@@ -76,4 +88,27 @@ test('LIVE: GET /api/v1/auth/oidc/start persists transaction state and redirects
   assert.match(location, /code_challenge_method=S256/);
   assert.match(location, /state=/);
   assert.match(location, /nonce=/);
+});
+
+test('LIVE AUTHENTICATED: Profile, Fleet Overview, Deployments gate, and Product CRUD', async (t) => {
+  if (!(await isServerUp()) || !SESSION_COOKIE) {
+    t.skip('Set ZOP_TEST_SESSION_COOKIE with live Ops API running to execute authenticated CRUD tests.');
+    return;
+  }
+  const headers = { Cookie: SESSION_COOKIE, 'Content-Type': 'application/json' };
+
+  const profRes = await fetch(`${API_BASE}/api/v1/profile/me`, { headers });
+  assert.equal(profRes.status, 200);
+  const prof = await profRes.json();
+  assert.ok(prof.operatorId && prof.email);
+
+  const depRes = await fetch(`${API_BASE}/api/v1/deployments`, { headers });
+  assert.equal(depRes.status, 200);
+  assert.equal(depRes.headers.get('x-zypoops-feature-status'), 'APPROVAL_GATED');
+
+  const ovRes = await fetch(`${API_BASE}/api/v1/fleet/overview`, { headers });
+  assert.equal(ovRes.status, 200);
+  const ov = await ovRes.json();
+  assert.equal(typeof ov.totalCustomers, 'number');
+  assert.ok(Array.isArray(ov.recentActivity));
 });

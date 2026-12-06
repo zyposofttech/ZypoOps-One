@@ -1,79 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ExternalLink, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../auth';
-import { useDataLayer } from '../../data';
-import { Button, PageHeader, Skeleton } from '../../components/ui';
-
-interface ProfilePayload {
-  operatorId: string;
-  subjectId: string;
-  issuer: string;
-  displayName: string;
-  email: string;
-  roles: string[];
-  permissions: string[];
-  authorizedTenants: string[];
-  authorizedSites: Array<{ tenantId: string; siteId: string | null }>;
-  keycloakAccountUrl: string;
-  sessions: Array<{
-    id: string;
-    isCurrent: boolean;
-    issuedAt: string;
-    lastActivityAt: string;
-    expiresAt: string;
-  }>;
-}
+import {
+  useMutation,
+  useOperationsApi,
+  useQuery,
+  useQueryClient,
+} from '../../data';
+import { Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 
 export function MyProfileView() {
   const { session, adapter } = useAuth();
-  const { config } = useDataLayer();
-  const [profile, setProfile] = useState<ProfilePayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const api = useOperationsApi();
+  const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      if (!config.apiBaseUrl) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const res = await fetch(`${config.apiBaseUrl}/api/v1/profile/me`, {
-          credentials: 'include',
-        });
-        if (!res.ok) {
-          const err = (await res.json().catch(() => ({}))) as { message?: string };
-          if (active) setLoadError(err.message ?? `Failed to load profile (HTTP ${res.status}).`);
-          return;
-        }
-        if (active) {
-          setProfile((await res.json()) as ProfilePayload);
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [config.apiBaseUrl]);
+  const profileQuery = useQuery(['profile', 'me'], (signal) =>
+    api.getMyProfile({ signal }),
+  );
 
-  async function handleRevokeOthers() {
-    if (!config.apiBaseUrl) return;
-    const res = await fetch(
-      `${config.apiBaseUrl}/api/v1/profile/revoke-other-sessions`,
-      { method: 'POST', credentials: 'include' },
-    );
-    if (res.ok) {
-      const body = (await res.json()) as { revokedCount: number };
-      setNotice(`Revoked ${body.revokedCount} other active session(s).`);
-    }
-  }
+  const revokeMutation = useMutation(
+    (_: void, signal) => api.revokeMyOtherSessions({ signal }),
+    {
+      onSuccess: (res) => {
+        setNotice(`Revoked ${res.revokedCount} other active session(s).`);
+        queryClient.invalidateQueries(['profile', 'me']);
+      },
+    },
+  );
 
   async function handleSignOut() {
     const { idpLogoutUrl } = await adapter.signOut();
@@ -84,10 +40,29 @@ export function MyProfileView() {
     }
   }
 
-  if (loading) {
+  if (profileQuery.isLoading) {
     return <Skeleton label="Loading operator profile" />;
   }
 
+  if (profileQuery.isError) {
+    return (
+      <>
+        <PageHeader
+          title="My Profile"
+          description="Registered operator identity, assigned scope, active sessions, and Keycloak security settings."
+        />
+        <section className="panel">
+          <ErrorState
+            title="Could not load operator profile"
+            error={profileQuery.error}
+            onRetry={profileQuery.refetch}
+          />
+        </section>
+      </>
+    );
+  }
+
+  const profile = profileQuery.data;
   const displayName = profile?.displayName ?? session.operator?.displayName ?? 'Operator';
   const email = profile?.email ?? session.operator?.email ?? 'Unavailable';
   const roles = profile?.roles ?? session.operator?.roles ?? [];
@@ -104,9 +79,9 @@ export function MyProfileView() {
         }
       />
 
-      {loadError && (
+      {revokeMutation.error && (
         <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 18 }}>
-          <p>{loadError}</p>
+          <p>{revokeMutation.error.message}</p>
         </div>
       )}
 
@@ -163,7 +138,11 @@ export function MyProfileView() {
         <section className="panel panel-pad">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <h2>Active sessions ({profile?.sessions.length ?? 1})</h2>
-            <Button size="sm" onClick={handleRevokeOthers}>
+            <Button
+              size="sm"
+              loading={revokeMutation.isPending}
+              onClick={() => void revokeMutation.mutateAsync(undefined)}
+            >
               Revoke other sessions
             </Button>
           </div>
