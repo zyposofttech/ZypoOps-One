@@ -32,7 +32,11 @@ import {
   MapPin,
   Menu,
   Moon,
+  KeyRound,
+  Package,
   PanelLeftClose,
+  PanelLeftOpen,
+  UserCircle2,
   PlugZap,
   Plus,
   Search,
@@ -120,6 +124,23 @@ const NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
+    title: 'Commercial',
+    items: [
+      {
+        label: 'Products',
+        href: '/products',
+        icon: Package,
+        permission: 'products:read',
+      },
+      {
+        label: 'Licences',
+        href: '/licences',
+        icon: KeyRound,
+        permission: 'licences:read',
+      },
+    ],
+  },
+  {
     title: 'Administration',
     items: [
       {
@@ -127,6 +148,12 @@ const NAV_GROUPS: readonly NavGroup[] = [
         href: '/operators',
         icon: Users,
         permission: 'operators:read',
+      },
+      {
+        label: 'My Profile',
+        href: '/profile',
+        icon: UserCircle2,
+        permission: 'fleet:read',
       },
     ],
   },
@@ -139,6 +166,9 @@ const ROUTE_LABELS: Record<string, string> = {
   alerts: 'Alerts',
   activity: 'Activity log',
   deployments: 'Deployments',
+  products: 'Products',
+  licences: 'Licences',
+  profile: 'My Profile',
   operators: 'Operators',
   new: 'New record',
   'access-denied': 'Access denied',
@@ -361,6 +391,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
               <ChevronsUpDown size={14} />
             </button>
+            <button
+              type="button"
+              className="nav-link sidebar-signout-btn"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={() => {
+                void adapter.signOut().then(({ idpLogoutUrl }) => {
+                  if (idpLogoutUrl) {
+                    window.location.assign(idpLogoutUrl);
+                  } else {
+                    router.replace('/login?reason=logged_out');
+                  }
+                });
+              }}
+            >
+              <LogOut size={17} />
+              <span>Sign out</span>
+            </button>
           </div>
         </aside>
 
@@ -380,7 +428,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               onClick={() => setCollapsed(!collapsed)}
             >
-              <PanelLeftClose size={18} />
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
 
             <Breadcrumb items={breadcrumbItems} />
@@ -429,7 +477,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Bell size={18} />
                 {!read && alerts.length > 0 && <i />}
               </button>
-              {hasPermission(session, 'customers:write') && (
+              {hasPermission(session, 'customers:register') && (
                 <Link href="/customers/new" className="button primary top-cta-btn">
                   <Plus size={14} />
                   <span>New customer</span>

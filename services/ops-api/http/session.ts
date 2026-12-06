@@ -47,6 +47,10 @@ const ROLE_PERMS: Record<OperatorRoleCode, readonly string[]> = {
     'sites:manage',
     'installations:read',
     'installations:manage',
+    'products:read',
+    'products:manage',
+    'licences:read',
+    'licences:propose',
     'deployments:read',
     'alerts:read',
     'activity:read',
@@ -63,6 +67,10 @@ const ROLE_PERMS: Record<OperatorRoleCode, readonly string[]> = {
     'sites:manage',
     'installations:read',
     'installations:manage',
+    'products:read',
+    'products:manage',
+    'licences:read',
+    'licences:propose',
     'deployments:read',
     'alerts:read',
     'activity:read',
@@ -73,6 +81,8 @@ const ROLE_PERMS: Record<OperatorRoleCode, readonly string[]> = {
     'customers:read',
     'sites:read',
     'installations:read',
+    'products:read',
+    'licences:read',
     'deployments:read',
     'alerts:read',
     'activity:read',
@@ -83,6 +93,8 @@ const ROLE_PERMS: Record<OperatorRoleCode, readonly string[]> = {
     'customers:read',
     'sites:read',
     'installations:read',
+    'products:read',
+    'licences:read',
     'activity:read',
     'audit:read',
   ],
@@ -234,7 +246,15 @@ export async function verifyOperatorSession(
     }
   }
 
-  const authorizedTenants = [...new Set(roleRows.map((r) => r.tenant_id))];
+  // Strict scope separation: only NULL scope_site_id grants tenant-wide access.
+  // Site-scoped operators never inherit tenant-wide access across sibling sites.
+  const authorizedTenants = [
+    ...new Set(
+      roleRows
+        .filter((r) => r.scope_site_id === null)
+        .map((r) => r.tenant_id),
+    ),
+  ];
   const authorizedSites = roleRows.map((r) => ({
     tenantId: r.tenant_id,
     siteId: r.scope_site_id,
@@ -289,4 +309,47 @@ export async function revokeAllSessionsForSubject(
       AND s.revoked_at IS NULL
   `;
   return Number(count);
+}
+
+
+export function visibleTenantIds(ctx: VerifiedOperatorContext): string[] {
+  return [
+    ...new Set([
+      ...ctx.authorizedTenants,
+      ...ctx.authorizedSites.map((s) => s.tenantId),
+    ]),
+  ];
+}
+
+export function canAccessTenant(
+  ctx: VerifiedOperatorContext,
+  tenantId: string,
+): boolean {
+  return ctx.authorizedTenants.includes(tenantId);
+}
+
+export function canAccessSite(
+  ctx: VerifiedOperatorContext,
+  tenantId: string,
+  siteId: string,
+): boolean {
+  if (ctx.authorizedTenants.includes(tenantId)) return true;
+  return ctx.authorizedSites.some(
+    (s) => s.tenantId === tenantId && (s.siteId === null || s.siteId === siteId),
+  );
+}
+
+export async function runWithRlsScope<T>(
+  prisma: PrismaClient,
+  tenantId: string,
+  siteId: string | null,
+  fn: (tx: Parameters<Parameters<PrismaClient['$transaction']>[0]>[0]) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    if (siteId) {
+      await tx.$executeRaw`SELECT set_config('app.site_id', ${siteId}, true)`;
+    }
+    return fn(tx);
+  });
 }

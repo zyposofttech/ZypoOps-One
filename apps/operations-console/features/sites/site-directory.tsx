@@ -14,6 +14,7 @@ import {
   PageHeader,
   Pagination,
   SearchField,
+  ShadcnSelect,
   Skeleton,
   StatusBadge,
 } from '../../components/ui';
@@ -87,37 +88,30 @@ export function SiteDirectory() {
               setPage(0);
             }}
           />
-          <label className="select-control">
-            <ListFilter size={15} />
-            <select
-              aria-label="Filter sites"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All health states</option>
-              {HEALTH_FILTERS.map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-          </label>
-          <label className="select-control">
-            <ArrowDownUp size={15} />
-            <select
-              aria-label="Sort records"
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value as 'id' | 'asc' | 'desc');
-                setPage(0);
-              }}
-            >
-              <option value="id">Record ID</option>
-              <option value="asc">Name A–Z</option>
-              <option value="desc">Name Z–A</option>
-            </select>
-          </label>
+          <ShadcnSelect
+            ariaLabel="Filter sites"
+            icon={<ListFilter size={15} />}
+            value={filter}
+            onChange={(nextVal) => {
+              setFilter(nextVal);
+              setPage(0);
+            }}
+            options={[{ value: '', label: 'All health states' }, ...HEALTH_FILTERS.map((v) => ({ value: v, label: v }))]}
+          />
+          <ShadcnSelect
+            ariaLabel="Sort records"
+            icon={<ArrowDownUp size={15} />}
+            value={sort}
+            onChange={(nextVal) => {
+              setSort(nextVal as 'id' | 'asc' | 'desc');
+              setPage(0);
+            }}
+            options={[
+              { value: 'id', label: 'Record ID' },
+              { value: 'asc', label: 'Name A–Z' },
+              { value: 'desc', label: 'Name Z–A' },
+            ]}
+          />
         </FilterBar>
 
         {query.isLoading ? (

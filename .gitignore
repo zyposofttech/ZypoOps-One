@@ -5,3 +5,9 @@ coverage/
 .pnpm-store/
 *.zip
 *.csv
+.env
+.env.dev
+.env.local
+.env.*.local
+!.env.example
+!.env.dev.example

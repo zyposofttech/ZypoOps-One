@@ -15,6 +15,8 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_ZYPOOPS_DATA_SOURCE: 'dev-fixture',
+      NEXT_PUBLIC_ZYPOOPS_IAM_CONFIGURED: 'false',
+      NEXT_PUBLIC_ZYPOOPS_API_BASE_URL: '',
     },
   },
 });

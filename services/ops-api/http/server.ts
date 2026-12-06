@@ -42,6 +42,27 @@ import {
   handleRegisterInstallation,
   handleUpdateCustomer,
 } from './site-install-handlers.ts';
+import {
+  handleAssignOperatorScope,
+  handleCreateLicenceProposal,
+  handleCreateOperator,
+  handleCreateProduct,
+  handleCreateProductEdition,
+  handleCreateProductModule,
+  handleGetInstallationById,
+  handleGetMyProfile,
+  handleGetOperatorById,
+  handleGetProductById,
+  handleListLicences,
+  handleListProducts,
+  handleListRealActivity,
+  handleListRealAlerts,
+  handleRealWorkspaceSearch,
+  handleRevokeMyOtherSessions,
+  handleRevokeOperatorSessions,
+  handleUpdateLicenceProposalStatus,
+  handleUpdateOperatorStatus,
+} from './admin-catalogue-handlers.ts';
 
 if (process.env.NODE_ENV === 'production') {
   console.error(
@@ -373,27 +394,157 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const installMatch = pathname.match(/^\/api\/v1\/installations\/([^/]+)$/);
+    if (installMatch && req.method === 'GET') {
+      sendJson(
+        res,
+        200,
+        await handleGetInstallationById(prisma, ctx, decodeURIComponent(installMatch[1])),
+      );
+      return;
+    }
+
+    // Wave B — Complete Operator Management
     if (req.method === 'GET' && pathname === '/api/v1/operators') {
       sendJson(res, 200, await handleListOperators(prisma, ctx));
       return;
     }
+    if (req.method === 'POST' && pathname === '/api/v1/operators') {
+      const body = await readJsonBody<Parameters<typeof handleCreateOperator>[2]>(req);
+      sendJson(res, 201, await handleCreateOperator(prisma, ctx, body));
+      return;
+    }
+    const opStatusMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)\/status$/);
+    if (opStatusMatch && req.method === 'PATCH') {
+      const body = await readJsonBody<Parameters<typeof handleUpdateOperatorStatus>[3]>(req);
+      sendJson(
+        res,
+        200,
+        await handleUpdateOperatorStatus(prisma, ctx, decodeURIComponent(opStatusMatch[1]), body),
+      );
+      return;
+    }
+    const opAssignMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)\/assignments$/);
+    if (opAssignMatch && req.method === 'POST') {
+      const body = await readJsonBody<Parameters<typeof handleAssignOperatorScope>[3]>(req);
+      sendJson(
+        res,
+        201,
+        await handleAssignOperatorScope(prisma, ctx, decodeURIComponent(opAssignMatch[1]), body),
+      );
+      return;
+    }
+    const opRevokeMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)\/revoke-sessions$/);
+    if (opRevokeMatch && req.method === 'POST') {
+      sendJson(
+        res,
+        200,
+        await handleRevokeOperatorSessions(prisma, ctx, decodeURIComponent(opRevokeMatch[1])),
+      );
+      return;
+    }
+    const opDetailMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)$/);
+    if (opDetailMatch && req.method === 'GET') {
+      sendJson(
+        res,
+        200,
+        await handleGetOperatorById(prisma, ctx, decodeURIComponent(opDetailMatch[1])),
+      );
+      return;
+    }
 
-    if (
-      req.method === 'GET' &&
-      [
-        '/api/v1/alerts',
-        '/api/v1/deployments',
-        '/api/v1/activity',
-        '/api/v1/search',
-      ].includes(pathname)
-    ) {
+    // Wave C — My Profile & Account Settings
+    if (req.method === 'GET' && pathname === '/api/v1/profile/me') {
+      sendJson(res, 200, await handleGetMyProfile(prisma, ctx));
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/v1/profile/revoke-other-sessions') {
+      sendJson(res, 200, await handleRevokeMyOtherSessions(prisma, ctx));
+      return;
+    }
+
+    // Waves F & G — Product Catalogue, Editions & Modules
+    if (req.method === 'GET' && pathname === '/api/v1/products') {
+      sendJson(res, 200, await handleListProducts(prisma, ctx));
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/v1/products') {
+      const body = await readJsonBody<Parameters<typeof handleCreateProduct>[2]>(req);
+      sendJson(res, 201, await handleCreateProduct(prisma, ctx, body));
+      return;
+    }
+    const prodEditionMatch = pathname.match(/^\/api\/v1\/products\/([^/]+)\/editions$/);
+    if (prodEditionMatch && req.method === 'POST') {
+      const body = await readJsonBody<Parameters<typeof handleCreateProductEdition>[3]>(req);
+      sendJson(
+        res,
+        201,
+        await handleCreateProductEdition(prisma, ctx, decodeURIComponent(prodEditionMatch[1]), body),
+      );
+      return;
+    }
+    const prodModuleMatch = pathname.match(/^\/api\/v1\/products\/([^/]+)\/modules$/);
+    if (prodModuleMatch && req.method === 'POST') {
+      const body = await readJsonBody<Parameters<typeof handleCreateProductModule>[3]>(req);
+      sendJson(
+        res,
+        201,
+        await handleCreateProductModule(prisma, ctx, decodeURIComponent(prodModuleMatch[1]), body),
+      );
+      return;
+    }
+    const prodDetailMatch = pathname.match(/^\/api\/v1\/products\/([^/]+)$/);
+    if (prodDetailMatch && req.method === 'GET') {
+      sendJson(
+        res,
+        200,
+        await handleGetProductById(prisma, ctx, decodeURIComponent(prodDetailMatch[1])),
+      );
+      return;
+    }
+
+    // Wave H — Licence Management & Proposals
+    if (req.method === 'GET' && pathname === '/api/v1/licences') {
+      sendJson(res, 200, await handleListLicences(prisma, ctx));
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/v1/licences') {
+      const body = await readJsonBody<Parameters<typeof handleCreateLicenceProposal>[2]>(req);
+      sendJson(res, 201, await handleCreateLicenceProposal(prisma, ctx, body));
+      return;
+    }
+    const licStatusMatch = pathname.match(/^\/api\/v1\/licences\/([^/]+)\/status$/);
+    if (licStatusMatch && req.method === 'PATCH') {
+      const body = await readJsonBody<Parameters<typeof handleUpdateLicenceProposalStatus>[3]>(req);
+      sendJson(
+        res,
+        200,
+        await handleUpdateLicenceProposalStatus(prisma, ctx, decodeURIComponent(licStatusMatch[1]), body),
+      );
+      return;
+    }
+
+    // Wave J — Real Alerts, Activity & Search (Deployments remain explicitly approval-gated)
+    if (req.method === 'GET' && pathname === '/api/v1/alerts') {
+      sendJson(res, 200, await handleListRealAlerts(prisma, ctx));
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/api/v1/activity') {
+      sendJson(res, 200, await handleListRealActivity(prisma, ctx));
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/api/v1/search') {
+      sendJson(res, 200, await handleRealWorkspaceSearch(prisma, ctx, url));
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/api/v1/deployments') {
       sendJson(res, 200, []);
       return;
     }
 
     sendJson(res, 404, {
       code: 'NOT_FOUND',
-      message: `No non-privileged Batch 2 handler for ${req.method} ${pathname}.`,
+      message: `No authorised Batch 3 handler for ${req.method} ${pathname}.`,
     });
   } catch (err) {
     if (err instanceof HttpApiError) {

@@ -14,6 +14,7 @@ import {
   PageHeader,
   Pagination,
   SearchField,
+  ShadcnSelect,
   Skeleton,
   StatusBadge,
 } from '../../components/ui';
@@ -71,22 +72,16 @@ export function OperatorDirectory() {
               setPage(0);
             }}
           />
-          <label className="select-control">
-            <ListFilter size={15} />
-            <select
-              aria-label="Filter operators"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All account states</option>
-              {STATUS_FILTERS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
+          <ShadcnSelect
+            ariaLabel="Filter operators"
+            icon={<ListFilter size={15} />}
+            value={filter}
+            onChange={(nextVal) => {
+              setFilter(nextVal);
+              setPage(0);
+            }}
+            options={[{ value: '', label: 'All account states' }, ...STATUS_FILTERS.map((v) => ({ value: v, label: v }))]}
+          />
         </FilterBar>
 
         {query.isLoading ? (

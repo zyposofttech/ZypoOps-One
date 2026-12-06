@@ -5,3 +5,4 @@ export * from './data-table';
 export * from './feedback';
 export * from './overlay';
 export * from './navigation';
+export * from './shadcn-select';

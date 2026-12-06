@@ -13,6 +13,7 @@ import {
   PageHeader,
   Pagination,
   SearchField,
+  ShadcnSelect,
   Skeleton,
   StatusBadge,
 } from '../../components/ui';
@@ -106,37 +107,30 @@ export function CustomerDirectory() {
               setPage(0);
             }}
           />
-          <label className="select-control">
-            <ListFilter size={15} />
-            <select
-              aria-label="Filter customers"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All lifecycles</option>
-              {LIFECYCLE_FILTERS.map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-          </label>
-          <label className="select-control">
-            <ArrowDownUp size={15} />
-            <select
-              aria-label="Sort records"
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value as 'id' | 'asc' | 'desc');
-                setPage(0);
-              }}
-            >
-              <option value="id">Record ID</option>
-              <option value="asc">Name A–Z</option>
-              <option value="desc">Name Z–A</option>
-            </select>
-          </label>
+          <ShadcnSelect
+            ariaLabel="Filter customers"
+            icon={<ListFilter size={15} />}
+            value={filter}
+            onChange={(nextVal) => {
+              setFilter(nextVal);
+              setPage(0);
+            }}
+            options={[{ value: '', label: 'All lifecycles' }, ...LIFECYCLE_FILTERS.map((v) => ({ value: v, label: v }))]}
+          />
+          <ShadcnSelect
+            ariaLabel="Sort records"
+            icon={<ArrowDownUp size={15} />}
+            value={sort}
+            onChange={(nextVal) => {
+              setSort(nextVal as 'id' | 'asc' | 'desc');
+              setPage(0);
+            }}
+            options={[
+              { value: 'id', label: 'Record ID' },
+              { value: 'asc', label: 'Name A–Z' },
+              { value: 'desc', label: 'Name Z–A' },
+            ]}
+          />
         </FilterBar>
 
         {query.isLoading ? (

@@ -2362,3 +2362,212 @@ dialog header {
     display: none;
   }
 }
+
+
+/* ==========================================================================
+   Batch 3 — Full-Screen Working Canvas, Sidebar Sign-Out & Catalogue Tables
+   ========================================================================== */
+.app main {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 24px clamp(18px, 2.2vw, 32px) 28px !important;
+}
+
+.sidebar-signout-btn {
+  width: calc(100% - 24px);
+  margin: 6px 12px 12px;
+  color: var(--red-fg) !important;
+}
+
+.sidebar-signout-btn:hover {
+  background: var(--red-bg) !important;
+}
+
+.app.collapsed .sidebar-signout-btn {
+  width: 42px;
+  margin: 6px auto 12px;
+}
+
+.batch3-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.batch3-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.batch3-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.batch3-pill.accent {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.batch3-pill.warn {
+  background: var(--amber-bg);
+  color: var(--amber-fg);
+  border-color: transparent;
+}
+
+.batch3-pill.ok {
+  background: var(--green-bg);
+  color: var(--green-fg);
+  border-color: transparent;
+}
+
+@media (max-width: 900px) {
+  .batch3-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================================================
+   Shadcn/UI Select Popover & Scrollable Sidebar Pin Fix
+   ========================================================================== */
+.app .sidebar {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app .sidebar > nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.app .side-bottom {
+  flex-shrink: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--edge);
+}
+
+.shadcn-select-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.shadcn-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.shadcn-select-trigger:hover {
+  background: var(--soft);
+  border-color: rgba(17, 19, 24, 0.16);
+}
+
+.shadcn-select-trigger.open,
+.shadcn-select-trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+  outline: none;
+}
+
+.shadcn-select-icon {
+  display: inline-flex;
+  color: var(--sub);
+}
+
+.shadcn-select-chevron {
+  margin-left: 4px;
+  color: var(--sub);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shadcn-select-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+@keyframes shadcnPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.shadcn-select-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 196px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 42px -12px rgba(17, 19, 24, 0.18), 0 4px 12px -2px rgba(17, 19, 24, 0.06);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: shadcnPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.shadcn-select-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.shadcn-select-item:hover {
+  background: var(--soft);
+}
+
+.shadcn-select-item.selected {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.shadcn-select-check {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.app .panel {
+  overflow: visible;
+}
