@@ -22,6 +22,13 @@ export type OperatorRoleCode =
   | 'operator'
   | 'readonly_auditor';
 
+export interface ScopedAssignment {
+  readonly tenantId: string;
+  readonly siteId: string | null;
+  readonly roleCode: OperatorRoleCode;
+  readonly permissions: readonly string[];
+}
+
 export interface VerifiedOperatorContext {
   readonly sessionId: string;
   readonly operatorId: string;
@@ -30,8 +37,11 @@ export interface VerifiedOperatorContext {
   readonly email: string;
   readonly displayName: string;
   readonly initials: string;
+  readonly globalRole: OperatorRoleCode | null;
+  readonly globalPermissions: readonly string[];
   readonly roles: readonly OperatorRoleCode[];
   readonly permissions: readonly string[];
+  readonly assignments: readonly ScopedAssignment[];
   readonly authorizedTenants: readonly string[];
   readonly authorizedSites: readonly { tenantId: string; siteId: string | null }[];
   readonly expiresAt: string;
@@ -238,10 +248,28 @@ export async function verifyOperatorSession(
     }
   }
 
+  const globalRole =
+    row.global_role && row.global_role in ROLE_PERMS
+      ? (row.global_role as OperatorRoleCode)
+      : null;
+  const globalPermissions = globalRole ? [...ROLE_PERMS[globalRole]] : [];
+
+  const assignments: ScopedAssignment[] = roleRows
+    .filter((r) => r.role_code in ROLE_PERMS)
+    .map((r) => {
+      const code = r.role_code as OperatorRoleCode;
+      return {
+        tenantId: r.tenant_id,
+        siteId: r.scope_site_id,
+        roleCode: code,
+        permissions: ROLE_PERMS[code],
+      };
+    });
+
   const roles = [...roleSet];
-  const permSet = new Set<string>();
-  for (const role of roles) {
-    for (const p of ROLE_PERMS[role]) {
+  const permSet = new Set<string>(globalPermissions);
+  for (const a of assignments) {
+    for (const p of a.permissions) {
       permSet.add(p);
     }
   }
@@ -250,14 +278,14 @@ export async function verifyOperatorSession(
   // Site-scoped operators never inherit tenant-wide access across sibling sites.
   const authorizedTenants = [
     ...new Set(
-      roleRows
-        .filter((r) => r.scope_site_id === null)
-        .map((r) => r.tenant_id),
+      assignments
+        .filter((a) => a.siteId === null)
+        .map((a) => a.tenantId),
     ),
   ];
-  const authorizedSites = roleRows.map((r) => ({
-    tenantId: r.tenant_id,
-    siteId: r.scope_site_id,
+  const authorizedSites = assignments.map((a) => ({
+    tenantId: a.tenantId,
+    siteId: a.siteId,
   }));
 
   return {
@@ -270,8 +298,11 @@ export async function verifyOperatorSession(
       email: row.email,
       displayName: row.display_name,
       initials: toInitials(row.display_name),
+      globalRole,
+      globalPermissions,
       roles,
       permissions: [...permSet],
+      assignments,
       authorizedTenants,
       authorizedSites,
       expiresAt: row.expires_at.toISOString(),
@@ -352,4 +383,41 @@ export async function runWithRlsScope<T>(
     }
     return fn(tx);
   });
+}
+
+
+export function hasGlobalPermission(
+  ctx: VerifiedOperatorContext,
+  permission: string,
+): boolean {
+  return ctx.globalPermissions.includes(permission);
+}
+
+export function hasTenantPermission(
+  ctx: VerifiedOperatorContext,
+  tenantId: string,
+  permission: string,
+): boolean {
+  if (ctx.globalPermissions.includes(permission)) return true;
+  return ctx.assignments.some(
+    (a) =>
+      a.tenantId === tenantId &&
+      a.siteId === null &&
+      a.permissions.includes(permission),
+  );
+}
+
+export function hasSitePermission(
+  ctx: VerifiedOperatorContext,
+  tenantId: string,
+  siteId: string,
+  permission: string,
+): boolean {
+  if (ctx.globalPermissions.includes(permission)) return true;
+  return ctx.assignments.some(
+    (a) =>
+      a.tenantId === tenantId &&
+      (a.siteId === null || a.siteId === siteId) &&
+      a.permissions.includes(permission),
+  );
 }

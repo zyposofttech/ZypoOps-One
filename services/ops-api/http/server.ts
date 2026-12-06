@@ -50,6 +50,7 @@ import {
   handleCreateProductEdition,
   handleCreateProductModule,
   handleGetInstallationById,
+  handleGetLicenceById,
   handleGetMyProfile,
   handleGetOperatorById,
   handleGetProductById,
@@ -59,9 +60,12 @@ import {
   handleListRealAlerts,
   handleRealWorkspaceSearch,
   handleRevokeMyOtherSessions,
+  handleRemoveOperatorAssignment,
+  handleRetryOperatorInvite,
   handleRevokeOperatorSessions,
   handleUpdateLicenceProposalStatus,
   handleUpdateOperatorStatus,
+  handleUpdateProduct,
 } from './admin-catalogue-handlers.ts';
 
 if (process.env.NODE_ENV === 'production') {
@@ -443,7 +447,30 @@ const server = createServer(async (req, res) => {
       );
       return;
     }
-    const opDetailMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)$/);
+    const opRetryMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)\/retry-invite$/);
+    if (opRetryMatch && req.method === 'POST') {
+      sendJson(
+        res,
+        200,
+        await handleRetryOperatorInvite(prisma, ctx, decodeURIComponent(opRetryMatch[1])),
+      );
+      return;
+    }
+    const opAssignDelMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)\/assignments\/([^/]+)$/);
+    if (opAssignDelMatch && req.method === 'DELETE') {
+      sendJson(
+        res,
+        200,
+        await handleRemoveOperatorAssignment(
+          prisma,
+          ctx,
+          decodeURIComponent(opAssignDelMatch[1]),
+          decodeURIComponent(opAssignDelMatch[2]),
+        ),
+      );
+      return;
+    }
+        const opDetailMatch = pathname.match(/^\/api\/v1\/operators\/([^/]+)$/);
     if (opDetailMatch && req.method === 'GET') {
       sendJson(
         res,
@@ -494,13 +521,17 @@ const server = createServer(async (req, res) => {
       return;
     }
     const prodDetailMatch = pathname.match(/^\/api\/v1\/products\/([^/]+)$/);
-    if (prodDetailMatch && req.method === 'GET') {
-      sendJson(
-        res,
-        200,
-        await handleGetProductById(prisma, ctx, decodeURIComponent(prodDetailMatch[1])),
-      );
-      return;
+    if (prodDetailMatch) {
+      const pid = decodeURIComponent(prodDetailMatch[1]);
+      if (req.method === 'GET') {
+        sendJson(res, 200, await handleGetProductById(prisma, ctx, pid));
+        return;
+      }
+      if (req.method === 'PATCH') {
+        const body = await readJsonBody<Parameters<typeof handleUpdateProduct>[3]>(req);
+        sendJson(res, 200, await handleUpdateProduct(prisma, ctx, pid, body));
+        return;
+      }
     }
 
     // Wave H — Licence Management & Proposals
@@ -513,7 +544,16 @@ const server = createServer(async (req, res) => {
       sendJson(res, 201, await handleCreateLicenceProposal(prisma, ctx, body));
       return;
     }
-    const licStatusMatch = pathname.match(/^\/api\/v1\/licences\/([^/]+)\/status$/);
+    const licDetailMatch = pathname.match(/^\/api\/v1\/licences\/([^/]+)$/);
+    if (licDetailMatch && req.method === 'GET') {
+      sendJson(
+        res,
+        200,
+        await handleGetLicenceById(prisma, ctx, decodeURIComponent(licDetailMatch[1])),
+      );
+      return;
+    }
+        const licStatusMatch = pathname.match(/^\/api\/v1\/licences\/([^/]+)\/status$/);
     if (licStatusMatch && req.method === 'PATCH') {
       const body = await readJsonBody<Parameters<typeof handleUpdateLicenceProposalStatus>[3]>(req);
       sendJson(

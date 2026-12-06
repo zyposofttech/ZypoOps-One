@@ -287,11 +287,20 @@ export function ProductDetailView({ productId }: { productId: string }) {
   const { config } = useDataLayer();
   const [data, setData] = useState<{
     product: ProductCatalogueItem;
-    editions: Array<{ id: string; editionCode: string; name: string; lifecycleStatus: string; versionNo: number }>;
+    editions: Array<{
+      id: string;
+      editionCode: string;
+      name: string;
+      lifecycleStatus: string;
+      versionNo: number;
+      modules?: Array<{ id: string; moduleKey: string; name: string }>;
+    }>;
     modules: Array<{ id: string; moduleKey: string; name: string; lifecycleStatus: string }>;
   } | null>(null);
   const [edCode, setEdCode] = useState('');
   const [edName, setEdName] = useState('');
+  const [selectedModIds, setSelectedModIds] = useState<string[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [modKey, setModKey] = useState('');
   const [modName, setModName] = useState('');
   const [loading, setLoading] = useState(true);
@@ -311,16 +320,25 @@ export function ProductDetailView({ productId }: { productId: string }) {
   async function addEdition(e: React.FormEvent) {
     e.preventDefault();
     if (!config.apiBaseUrl || !edCode || !edName) return;
+    setActionError(null);
     const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}/editions`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ editionCode: edCode, name: edName }),
+      body: JSON.stringify({
+        editionCode: edCode,
+        name: edName,
+        moduleIds: selectedModIds,
+      }),
     });
     if (res.ok) {
       setEdCode('');
       setEdName('');
+      setSelectedModIds([]);
       await reload();
+    } else {
+      const err = (await res.json().catch(() => ({}))) as { message?: string };
+      setActionError(err.message ?? 'Could not create edition revision.');
     }
   }
 
@@ -369,14 +387,40 @@ export function ProductDetailView({ productId }: { productId: string }) {
           <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
             Modifying or adding editions creates versioned records and never alters existing customer entitlements.
           </p>
+          {actionError && (
+            <div className="auth-alert auth-alert-error" role="alert" style={{ marginTop: 10 }}>
+              <p>{actionError}</p>
+            </div>
+          )}
           <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
             {data.editions.map((ed) => (
-              <div key={ed.id} className="batch3-pill" style={{ justifyContent: 'space-between', padding: '9px 12px' }}>
+              <div key={ed.id} className="batch3-pill" style={{ justifyContent: 'space-between', padding: '9px 12px', flexWrap: 'wrap' }}>
                 <span><strong>{ed.name}</strong> ({ed.editionCode})</span>
-                <span>v{ed.versionNo} · {ed.lifecycleStatus}</span>
+                <span>v{ed.versionNo} · {ed.lifecycleStatus} · {(ed.modules ?? []).length} module(s)</span>
               </div>
             ))}
           </div>
+          {data.modules.length > 0 && (
+            <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {data.modules.map((m) => {
+                const checked = selectedModIds.includes(m.id);
+                return (
+                  <label key={m.id} className="batch3-pill" style={{ cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSelectedModIds((prev) =>
+                          checked ? prev.filter((x) => x !== m.id) : [...prev, m.id],
+                        )
+                      }
+                    />
+                    <span>{m.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
           <form onSubmit={addEdition} style={{ marginTop: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               value={edCode}

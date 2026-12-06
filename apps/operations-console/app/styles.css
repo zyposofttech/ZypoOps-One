@@ -2571,3 +2571,56 @@ dialog header {
 .app .panel {
   overflow: visible;
 }
+
+
+/* ==========================================================================
+   App-Wide Shadcn/UI Form Inputs & Full-Width Select Popovers
+   ========================================================================== */
+.shadcn-form-select {
+  width: 100%;
+  display: block;
+}
+
+.shadcn-form-select-trigger {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 0 13px;
+  border-radius: 11px;
+  font-size: 13.5px;
+}
+
+.shadcn-form-select-trigger.is-placeholder {
+  color: var(--sub);
+}
+
+.shadcn-form-select-trigger.is-invalid,
+.shadcn-input.is-invalid {
+  border-color: var(--red-fg) !important;
+  box-shadow: 0 0 0 3px rgba(190, 18, 60, 0.12) !important;
+}
+
+.shadcn-form-select-popover {
+  width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.app .ds-input,
+.app .form-field input:not([type='checkbox']):not([type='radio']) {
+  min-height: 42px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0 13px;
+  font-size: 13.5px;
+  box-shadow: 0 1px 2px rgba(17, 19, 24, 0.03);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.app .ds-input:focus,
+.app .form-field input:not([type='checkbox']):not([type='radio']):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+  outline: none;
+}

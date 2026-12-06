@@ -10,6 +10,7 @@ import {
   DataTable,
   EmptyState,
   PageHeader,
+  Select,
   Skeleton,
 } from '../../components/ui';
 
@@ -220,7 +221,7 @@ export function LicenceCreateView() {
             <label htmlFor="lic-cust" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Customer organisation
             </label>
-            <select
+            <Select
               id="lic-cust"
               required
               value={customerId}
@@ -228,50 +229,44 @@ export function LicenceCreateView() {
                 setCustomerId(e.target.value);
                 setSiteId('');
               }}
-              className="select-control"
-              style={{ width: '100%', height: 40 }}
-            >
+                          >
               <option value="">Select customer…</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div>
             <label htmlFor="lic-site" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Target site
             </label>
-            <select
+            <Select
               id="lic-site"
               required
               value={siteId}
               onChange={(e) => setSiteId(e.target.value)}
-              className="select-control"
-              style={{ width: '100%', height: 40 }}
-            >
+                          >
               <option value="">Select site…</option>
               {filteredSites.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div>
             <label htmlFor="lic-prod" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Product
             </label>
-            <select
+            <Select
               id="lic-prod"
               required
               value={productId}
               onChange={(e) => setProductId(e.target.value)}
-              className="select-control"
-              style={{ width: '100%', height: 40 }}
-            >
+                          >
               <option value="">Select product…</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} ({p.productKey})</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="batch3-grid-2">
             <div>
@@ -307,16 +302,14 @@ export function LicenceCreateView() {
             <label htmlFor="lic-status" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
               Proposal state
             </label>
-            <select
+            <Select
               id="lic-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as 'DRAFT' | 'PROPOSED')}
-              className="select-control"
-              style={{ width: '100%', height: 40 }}
-            >
+                          >
               <option value="DRAFT">Draft</option>
               <option value="PROPOSED">Proposed (ready for review)</option>
-            </select>
+            </Select>
           </div>
           <div>
             <label htmlFor="lic-notes" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
@@ -353,10 +346,10 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
       setLoading(false);
       return;
     }
-    void fetch(`${config.apiBaseUrl}/api/v1/licences`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list: LicenceListRecord[]) => {
-        setRecord(list.find((x) => x.id === licenceId) ?? null);
+    void fetch(`${config.apiBaseUrl}/api/v1/licences/${licenceId}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((payload: { licence?: LicenceListRecord } | null) => {
+        setRecord(payload?.licence ?? null);
       })
       .finally(() => setLoading(false));
   }, [config.apiBaseUrl, licenceId]);
