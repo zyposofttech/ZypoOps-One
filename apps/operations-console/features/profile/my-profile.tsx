@@ -32,6 +32,7 @@ export function MyProfileView() {
   const [profile, setProfile] = useState<ProfilePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,7 +45,12 @@ export function MyProfileView() {
         const res = await fetch(`${config.apiBaseUrl}/api/v1/profile/me`, {
           credentials: 'include',
         });
-        if (res.ok && active) {
+        if (!res.ok) {
+          const err = (await res.json().catch(() => ({}))) as { message?: string };
+          if (active) setLoadError(err.message ?? `Failed to load profile (HTTP ${res.status}).`);
+          return;
+        }
+        if (active) {
           setProfile((await res.json()) as ProfilePayload);
         }
       } finally {
@@ -97,6 +103,12 @@ export function MyProfileView() {
           </Button>
         }
       />
+
+      {loadError && (
+        <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 18 }}>
+          <p>{loadError}</p>
+        </div>
+      )}
 
       {notice && (
         <div className="auth-notice" role="status" style={{ marginBottom: 18 }}>

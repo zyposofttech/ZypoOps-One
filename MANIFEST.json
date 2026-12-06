@@ -1,0 +1,146 @@
+{
+  "package": "ZypoOps-One-Engineering-Recovery-v1.0",
+  "repository": "https://github.com/zyposofttech/ZypoOps-One",
+  "baseCommit": "c6ba87ec457534a519dd53a3a4c50a861b90a33a",
+  "assessmentBaselineCommit": "94165ea73e3afbb59817177255ab0feb193aeaec",
+  "preservedManagementRuntimeBaseline": "16fb94c28103df6a0b6ec99cba8f6d57b6c53259",
+  "fileCount": 26,
+  "filesToRemove": [
+    "apps/operations-console/lib/fleet.ts",
+    "apps/operations-console/pnpm-lock.yaml",
+    "apps/operations-console/.env.local",
+    "REMOVED_FILES.txt"
+  ],
+  "files": [
+    {
+      "path": "infrastructure/local-development/bootstrap-db-roles.sql",
+      "bytes": 969,
+      "sha256": "2aa80edc8dce5c2b6c6b59c304ed171f60b6b97b1939753cf2cec5c1add64cfa"
+    },
+    {
+      "path": "infrastructure/local-development/keycloak/zypoops-dev-realm.json",
+      "bytes": 2267,
+      "sha256": "871391790cf1fb2a2d5c8a58d4738684ade4fd3c27c9df1751bbd4a479c9b8af"
+    },
+    {
+      "path": "packages/database/migrations/010_recovery_site_metadata_and_oidc_state/migration.sql",
+      "bytes": 1916,
+      "sha256": "9377586a6a735605aaf6ad17adb61c915a946130f55641581421d357fa44c806"
+    },
+    {
+      "path": "packages/database/schema.prisma",
+      "bytes": 41343,
+      "sha256": "469c76084a324a2ae4c08c96ca4ffbfee5566e7b29c39376f1feda14d77ca774"
+    },
+    {
+      "path": "services/ops-api/http/logger.ts",
+      "bytes": 1900,
+      "sha256": "0b85576823592119a5dc8e2e28d07dc324e130f8cfde2ca8922e47f1829ac284"
+    },
+    {
+      "path": "services/ops-api/http/oidc.ts",
+      "bytes": 7099,
+      "sha256": "61d76946d446badb9e0800add87c34d5f9c6577bf9b68a2fbb735d3206ea63f7"
+    },
+    {
+      "path": "services/ops-api/http/oidc-state.ts",
+      "bytes": 1448,
+      "sha256": "a90d1c0613928fb47d8a44f6fcc29b37e9bb01259fdbbca0b0a6c0432aa2c688"
+    },
+    {
+      "path": "services/ops-api/http/ops-nest-adapter.ts",
+      "bytes": 834,
+      "sha256": "3a5fe48bde551ae79d536dad5946dc26cbac00ccfc55b6f4349ac0128fd6b05d"
+    },
+    {
+      "path": "services/ops-api/http/session.ts",
+      "bytes": 11456,
+      "sha256": "80ea2304281e920a8d6228edb6bec82565f1da34addc1333693097ec7cd51bf3"
+    },
+    {
+      "path": "services/ops-api/http/server.ts",
+      "bytes": 22460,
+      "sha256": "8f04af9d5bfe24524bf65c96972f57e349b9edcbb8361840485011c06407796f"
+    },
+    {
+      "path": "services/ops-api/http/handlers.ts",
+      "bytes": 14710,
+      "sha256": "39ac69744c01513fc9c2b37764ad52d44b339be27fd92c38747a47b500983c15"
+    },
+    {
+      "path": "services/ops-api/http/site-install-handlers.ts",
+      "bytes": 15875,
+      "sha256": "75b3dabeaf30356093ee2408b3d9059b12d3778472ef352456c4e5c102b0a08c"
+    },
+    {
+      "path": "services/ops-api/http/admin-catalogue-handlers.ts",
+      "bytes": 60461,
+      "sha256": "37400cc0c4ec849dd526d439b97da678fcaeb79aad66db75d10911b1fdc0954d"
+    },
+    {
+      "path": "apps/operations-console/features/products/product-catalogue.tsx",
+      "bytes": 21574,
+      "sha256": "972e56c87a41e53f2415efe5e215f28b23a4aed953a27a0121a698669df2a6c7"
+    },
+    {
+      "path": "apps/operations-console/features/licences/licence-management.tsx",
+      "bytes": 17526,
+      "sha256": "54c9ec16a15bb28eb58930cbaf4c893ae81726eebf6f134c60ab7e2d6afc66ff"
+    },
+    {
+      "path": "apps/operations-console/features/profile/my-profile.tsx",
+      "bytes": 6821,
+      "sha256": "78364b7507980803fd51b403b207ae0ede01163023d36c3ba6474c3a755c0e16"
+    },
+    {
+      "path": "apps/operations-console/features/operators/operator-detail.tsx",
+      "bytes": 11664,
+      "sha256": "e067ebd5ed1569660b388a8a9a14a20458c667f7b7ef57354f0f6130b43ec501"
+    },
+    {
+      "path": "apps/operations-console/tests/console.spec.ts",
+      "bytes": 9675,
+      "sha256": "a4f598c8bc326404f987c1aa4bf80902a99430cac5e7838f729bb7d9e720e115"
+    },
+    {
+      "path": "tests/batch3-functional-regression.test.mjs",
+      "bytes": 4979,
+      "sha256": "7ba2b4b5ab78b3fa7c6509c9e3a3e39dd7f24370f116b15b01560338566e22b4"
+    },
+    {
+      "path": "tests/recovery-live-integration.test.mjs",
+      "bytes": 2856,
+      "sha256": "19c85b1f0cb7d6a2e6b78a978f57824f5a70945632b1596fe8f1e3edf083ca85"
+    },
+    {
+      "path": ".github/workflows/foundation.yml",
+      "bytes": 2798,
+      "sha256": "41f53f869f2696138b2c7501416d44bfdded0322ec1df327675bdab11a644ece"
+    },
+    {
+      "path": "docs/adr/CONSOLIDATED_DECISION_REGISTER.md",
+      "bytes": 2352,
+      "sha256": "028235fb433d1d65f232a822ef3fe39cb8edb938424f2cbef0225b47ba61dc2a"
+    },
+    {
+      "path": "docs/standards/AUTHORITATIVE_DOCUMENT_INDEX.md",
+      "bytes": 2312,
+      "sha256": "a9582d7b2a47116866286cbe6954b4bf64c5b904b17cd30b5900fbe68d97fbc6"
+    },
+    {
+      "path": "docs/implementation/ZypoOps-One-Engineering-Recovery-v1.0.md",
+      "bytes": 6458,
+      "sha256": "484ff2b15017500d07d527bf3e4ec64dd479d235f0a8985a9797320923fac1ee"
+    },
+    {
+      "path": "LOCAL_VERIFICATION.md",
+      "bytes": 1967,
+      "sha256": "8460119bdec93e66c4d43abf7c99fb8692ae3760004e5bb1af8587e869284009"
+    },
+    {
+      "path": "FILES_TO_REMOVE.txt",
+      "bytes": 235,
+      "sha256": "ccd0a99cb62626b6dce54c7379bebadb0d2ea3a78da7ba4effedd12bca4944f6"
+    }
+  ]
+}

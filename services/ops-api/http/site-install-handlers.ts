@@ -46,6 +46,9 @@ export async function handleGetCustomerById(
     Array<{
       id: string;
       site_code: string;
+      display_name: string | null;
+      city: string | null;
+      region: string | null;
       status: string;
       timezone: string | null;
       deployment_profile: string | null;
@@ -54,7 +57,7 @@ export async function handleGetCustomerById(
       install_count: bigint;
     }>
   >`
-    SELECT s.id::text AS id, s.site_code, s.status, s.timezone, s.deployment_profile, s.connectivity, s.maintenance,
+    SELECT s.id::text AS id, s.site_code, s.display_name, s.city, s.region, s.status, s.timezone, s.deployment_profile, s.connectivity, s.maintenance,
            COUNT(i.id) AS install_count
     FROM zop.site s
     LEFT JOIN zop.installation i ON i.site_id = s.id AND i.tenant_id = s.tenant_id
@@ -85,11 +88,11 @@ export async function handleGetCustomerById(
     sites: siteRows.map((s) => ({
       id: s.id,
       siteCode: s.site_code,
-      name: s.site_code,
+      name: s.display_name || s.site_code,
       customerId: t.id,
       customerName: t.legal_name,
-      city: 'On-premises',
-      region: 'South',
+      city: s.city || 'On-premises',
+      region: s.region || 'Unassigned',
       status: s.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
       timezone: s.timezone ?? 'Asia/Kolkata',
       deploymentProfile: 'SINGLE_SITE_LAN',
@@ -170,6 +173,9 @@ export async function handleListSites(
       tenant_id: string;
       legal_name: string;
       site_code: string;
+      display_name: string | null;
+      city: string | null;
+      region: string | null;
       status: string;
       timezone: string | null;
       connectivity: string | null;
@@ -177,7 +183,7 @@ export async function handleListSites(
       install_count: bigint;
     }>
   >`
-    SELECT s.id::text AS id, s.tenant_id::text AS tenant_id, t.legal_name, s.site_code, s.status,
+    SELECT s.id::text AS id, s.tenant_id::text AS tenant_id, t.legal_name, s.site_code, s.display_name, s.city, s.region, s.status,
            s.timezone, s.connectivity, s.maintenance, COUNT(i.id) AS install_count
     FROM zop.site s
     JOIN zop.tenant t ON t.id = s.tenant_id
@@ -191,11 +197,11 @@ export async function handleListSites(
   const items = rows.map((s) => ({
     id: s.id,
     siteCode: s.site_code,
-    name: s.site_code,
+    name: s.display_name || s.site_code,
     customerId: s.tenant_id,
     customerName: s.legal_name,
-    city: 'On-premises',
-    region: 'South',
+    city: s.city || 'On-premises',
+    region: s.region || 'Unassigned',
     status: s.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
     timezone: s.timezone ?? 'Asia/Kolkata',
     deploymentProfile: 'SINGLE_SITE_LAN',
@@ -237,11 +243,14 @@ export async function handleCreateSite(
 
   const siteId = randomUUID();
   const siteCode = body.siteCode.trim().toUpperCase();
+  const displayName = body.siteName.trim() || siteCode;
+  const city = body.city.trim() || 'On-premises';
+  const region = (body as { region?: string }).region?.trim() || 'Unassigned';
   await prisma.$executeRaw`
     INSERT INTO zop.site
-      (id, tenant_id, site_code, status, timezone, deployment_profile, data_location, connectivity, maintenance)
+      (id, tenant_id, site_code, display_name, city, region, status, timezone, deployment_profile, data_location, connectivity, maintenance)
     VALUES
-      (${siteId}::uuid, ${body.customerId}::uuid, ${siteCode}, 'ACTIVE',
+      (${siteId}::uuid, ${body.customerId}::uuid, ${siteCode}, ${displayName}, ${city}, ${region}, 'ACTIVE',
        ${body.timezone.trim()}, 'SINGLE_SITE_LAN', 'CUSTOMER_SITE',
        ${body.connectivityProfile}, ${body.maintenanceWindow.trim()})
   `;
@@ -253,7 +262,7 @@ export async function handleCreateSite(
     customerId: body.customerId,
     customerName: '',
     city: body.city.trim(),
-    region: 'South',
+    region,
     status: 'ACTIVE',
     timezone: body.timezone.trim(),
     deploymentProfile: 'SINGLE_SITE_LAN',
@@ -279,13 +288,16 @@ export async function handleGetSiteById(
       tenant_id: string;
       legal_name: string;
       site_code: string;
+      display_name: string | null;
+      city: string | null;
+      region: string | null;
       status: string;
       timezone: string | null;
       connectivity: string | null;
       maintenance: string | null;
     }>
   >`
-    SELECT s.id::text AS id, s.tenant_id::text AS tenant_id, t.legal_name, s.site_code, s.status,
+    SELECT s.id::text AS id, s.tenant_id::text AS tenant_id, t.legal_name, s.site_code, s.display_name, s.city, s.region, s.status,
            s.timezone, s.connectivity, s.maintenance
     FROM zop.site s
     JOIN zop.tenant t ON t.id = s.tenant_id
@@ -311,7 +323,7 @@ export async function handleGetSiteById(
   const installations = instRows.map((i) => ({
     id: i.id,
     siteId: row.id,
-    siteName: row.site_code,
+    siteName: row.display_name || row.site_code,
     customerId: row.tenant_id,
     installationEpoch: i.installation_epoch,
     registrationStatus: i.status === 'REGISTERED' ? 'REGISTERED' : 'RETIRED',
@@ -342,11 +354,11 @@ export async function handleGetSiteById(
     site: {
       id: row.id,
       siteCode: row.site_code,
-      name: row.site_code,
+      name: row.display_name || row.site_code,
       customerId: row.tenant_id,
       customerName: row.legal_name,
-      city: 'On-premises',
-      region: 'South',
+      city: row.city || 'On-premises',
+      region: row.region || 'Unassigned',
       status: row.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
       timezone: row.timezone ?? 'Asia/Kolkata',
       deploymentProfile: 'SINGLE_SITE_LAN',
@@ -399,13 +411,14 @@ export async function handleListInstallations(
       site_id: string;
       tenant_id: string;
       site_code: string;
+      display_name: string | null;
       product_key: string | null;
       status: string;
       installation_epoch: number;
     }>
   >`
     SELECT i.id::text AS id, i.site_id::text AS site_id, i.tenant_id::text AS tenant_id,
-           s.site_code, i.product_key, i.status, i.installation_epoch
+           s.site_code, s.display_name, i.product_key, i.status, i.installation_epoch
     FROM zop.installation i
     JOIN zop.site s ON s.id = i.site_id AND s.tenant_id = i.tenant_id
     WHERE i.tenant_id = ANY(${ctx.authorizedTenants}::uuid[])
@@ -416,7 +429,7 @@ export async function handleListInstallations(
   const items = rows.map((i) => ({
     id: i.id,
     siteId: i.site_id,
-    siteName: i.site_code,
+    siteName: i.display_name || i.site_code,
     customerId: i.tenant_id,
     installationEpoch: i.installation_epoch,
     registrationStatus: i.status === 'REGISTERED' ? 'REGISTERED' : 'RETIRED',

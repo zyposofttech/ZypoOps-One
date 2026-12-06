@@ -377,6 +377,9 @@ export async function runWithRlsScope<T>(
   fn: (tx: Parameters<Parameters<PrismaClient['$transaction']>[0]>[0]) => Promise<T>,
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
+    if (process.env.ZOP_ENFORCE_RUNTIME_ROLE === 'true') {
+      await tx.$executeRawUnsafe('SET LOCAL ROLE zop_runtime');
+    }
     await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
     if (siteId) {
       await tx.$executeRaw`SELECT set_config('app.site_id', ${siteId}, true)`;

@@ -94,6 +94,48 @@ export function buildEndSessionUrl(
   return `${cfg.issuer}/protocol/openid-connect/logout?${params.toString()}`;
 }
 
+
+type CachedJwks = {
+  expiresAt: number;
+  keys: Array<JsonWebKey & { kid?: string; use?: string }>;
+};
+const jwksCache = new Map<string, CachedJwks>();
+const JWKS_TTL_MS = 10 * 60 * 1000;
+const OIDC_HTTP_TIMEOUT_MS = 5_000;
+
+async function fetchJwksKeys(
+  issuer: string,
+): Promise<Array<JsonWebKey & { kid?: string; use?: string }>> {
+  const res = await fetch(`${issuer}/protocol/openid-connect/certs`, {
+    signal: AbortSignal.timeout(OIDC_HTTP_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new Error('OIDC_JWKS_UNAVAILABLE');
+  }
+  const body = (await res.json()) as {
+    keys?: Array<JsonWebKey & { kid?: string; use?: string }>;
+  };
+  const keys = body.keys ?? [];
+  jwksCache.set(issuer, { keys, expiresAt: Date.now() + JWKS_TTL_MS });
+  return keys;
+}
+
+async function resolveSigningJwk(
+  cfg: OidcConfig,
+  kid?: string,
+): Promise<(JsonWebKey & { kid?: string; use?: string }) | undefined> {
+  const match = (keys: Array<JsonWebKey & { kid?: string; use?: string }>) =>
+    keys.find((k) => (!kid || k.kid === kid) && (!k.use || k.use === 'sig'));
+
+  const cached = jwksCache.get(cfg.issuer);
+  if (cached && cached.expiresAt > Date.now()) {
+    const hit = match(cached.keys);
+    if (hit) return hit;
+  }
+  const fresh = await fetchJwksKeys(cfg.issuer);
+  return match(fresh);
+}
+
 function decodeBase64UrlJson<T>(segment: string): T {
   return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8')) as T;
 }
@@ -107,16 +149,7 @@ async function verifyJwtWithJwks<T>(cfg: OidcConfig, jwt: string): Promise<T> {
   const header = decodeBase64UrlJson<{ kid?: string; alg?: string }>(headerSeg);
   const claims = decodeBase64UrlJson<T>(payloadSeg);
 
-  const jwksRes = await fetch(`${cfg.issuer}/protocol/openid-connect/certs`);
-  if (!jwksRes.ok) {
-    throw new Error('OIDC_JWKS_UNAVAILABLE');
-  }
-  const jwks = (await jwksRes.json()) as {
-    keys?: Array<JsonWebKey & { kid?: string; use?: string }>;
-  };
-  const jwk = jwks.keys?.find(
-    (k) => (!header.kid || k.kid === header.kid) && (!k.use || k.use === 'sig'),
-  );
+  const jwk = await resolveSigningJwk(cfg, header.kid);
   if (!jwk) {
     throw new Error('OIDC_SIGNING_KEY_NOT_FOUND');
   }
@@ -141,6 +174,7 @@ export async function exchangeCodeAndVerify(
   codeVerifier: string,
 ): Promise<VerifiedIdClaims> {
   const tokenRes = await fetch(`${cfg.issuer}/protocol/openid-connect/token`, {
+    signal: AbortSignal.timeout(OIDC_HTTP_TIMEOUT_MS),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({

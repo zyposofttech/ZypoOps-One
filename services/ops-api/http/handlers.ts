@@ -110,11 +110,14 @@ export async function handleFleetOverview(
     WHERE id = ANY(${ctx.authorizedTenants}::uuid[])
   `;
 
-  const sites = await prisma.$queryRaw<Array<{ id: string }>>`
-    SELECT id::text AS id
+  const sites = await prisma.$queryRaw<Array<{ id: string; region: string | null }>>`
+    SELECT id::text AS id, region
     FROM zop.site
     WHERE tenant_id = ANY(${ctx.authorizedTenants}::uuid[])
   `;
+  const distinctRegions = new Set(
+    sites.map((s) => (s.region ?? '').trim()).filter(Boolean),
+  );
 
   const installations = await prisma.$queryRaw<
     Array<{ id: string; product_key: string | null }>
@@ -138,7 +141,7 @@ export async function handleFleetOverview(
     totalCustomers: tenants.length,
     activeCustomers: tenants.filter((t) => t.status === 'ACTIVE').length,
     totalSites: sites.length,
-    regionCount: sites.length > 0 ? 1 : 0,
+    regionCount: distinctRegions.size,
     totalInstallations: installations.length,
     deployedProductCount: products.size,
     healthyInstallations: 0,
@@ -163,10 +166,52 @@ export async function handleFleetOverview(
       offlineCount: 0,
       staleCount: 0,
     },
-    alerts: [],
+    alerts: await prisma.$queryRaw<Array<{ id: string; summary: string; severity: string; created_at: Date }>>`
+      SELECT id::text AS id, summary, 'INFO' AS severity, created_at
+      FROM zop.operator_admin_event
+      WHERE event_type IN ('OPERATOR_INVITE_FAILED', 'LICENCE_PROPOSAL_REJECTED')
+      ORDER BY created_at DESC
+      LIMIT 10
+    `.then((rows) =>
+      rows.map((r) => ({
+        id: r.id,
+        severity: 'warning',
+        title: r.summary,
+        affectedCount: 1,
+        timestamp: r.created_at.toISOString(),
+      })),
+    ).catch(() => []),
     recentDeployments: [],
-    expiringEntitlements: [],
-    recentActivity: [],
+    expiringEntitlements: await prisma.$queryRaw<Array<{ id: string; product_key: string; valid_until: Date; tenant_id: string }>>`
+      SELECT id::text AS id, product_key, valid_until, tenant_id::text AS tenant_id
+      FROM zop.licence_proposal
+      WHERE tenant_id = ANY(${ctx.authorizedTenants}::uuid[])
+        AND status IN ('PROPOSED', 'APPROVED_PENDING_SIGNING')
+        AND valid_until <= now() + interval '60 days'
+      ORDER BY valid_until ASC
+      LIMIT 10
+    `.then((rows) =>
+      rows.map((r) => ({
+        id: r.id,
+        productKey: r.product_key,
+        customerId: r.tenant_id,
+        expiresAt: r.valid_until.toISOString(),
+      })),
+    ).catch(() => []),
+    recentActivity: await prisma.$queryRaw<Array<{ id: string; event_type: string; summary: string; actor_subject: string; created_at: Date }>>`
+      SELECT id::text AS id, event_type, summary, actor_subject, created_at
+      FROM zop.operator_admin_event
+      ORDER BY created_at DESC
+      LIMIT 15
+    `.then((rows) =>
+      rows.map((r) => ({
+        id: r.id,
+        timestamp: r.created_at.toISOString(),
+        actor: r.actor_subject,
+        action: r.event_type,
+        summary: r.summary,
+      })),
+    ).catch(() => []),
   };
 }
 
@@ -206,6 +251,7 @@ export async function handleListCustomers(
       contact_ref: string | null;
       approver_ref: string | null;
       deployment_constraint: string | null;
+      region: string | null;
       site_count: bigint;
     }>
   >`
@@ -218,8 +264,10 @@ export async function handleListCustomers(
       t.contact_ref,
       t.approver_ref,
       t.deployment_constraint,
+      COALESCE(MAX(c.region), MAX(s.region), 'Unassigned') AS region,
       COUNT(s.id) AS site_count
     FROM zop.tenant t
+    LEFT JOIN zop.customer_legal_entity c ON c.tenant_id = t.id
     LEFT JOIN zop.site s ON s.tenant_id = t.id
     WHERE t.id = ANY(${ctx.authorizedTenants}::uuid[])
     GROUP BY t.id
@@ -232,7 +280,7 @@ export async function handleListCustomers(
       legalName: r.legal_name,
       canonicalLifecycle: r.status,
       lifecycle: lifecycleLabel(r.status),
-      region: 'South',
+      region: r.region ?? 'Unassigned',
       supportTier: r.support_tier === 'Enterprise' ? 'Enterprise' : 'Standard',
       contactRef: r.contact_ref ?? '',
       contractRef: r.contract_ref ?? '',
@@ -302,14 +350,25 @@ export async function handleCreateCustomerWithSite(
          ${body.customer.deploymentConstraint.trim()})
     `;
     await tx.$executeRaw`
-      INSERT INTO zop.customer_legal_entity (id, tenant_id, legal_name)
-      VALUES (${legalEntityId}::uuid, ${tenantId}::uuid, ${body.customer.legalName.trim()})
+      INSERT INTO zop.customer_legal_entity (id, tenant_id, legal_name, contact_email, region, support_tier, contract_ref)
+      VALUES (
+        ${legalEntityId}::uuid,
+        ${tenantId}::uuid,
+        ${body.customer.legalName.trim()},
+        ${body.customer.contactRef.trim()},
+        ${(body.customer.region || 'Unassigned').trim()},
+        ${body.customer.supportTier},
+        ${body.customer.contractRef.trim()}
+      )
     `;
     await tx.$executeRaw`
       INSERT INTO zop.site
-        (id, tenant_id, site_code, status, timezone, deployment_profile, data_location, connectivity, maintenance)
+        (id, tenant_id, site_code, display_name, city, region, status, timezone, deployment_profile, data_location, connectivity, maintenance)
       VALUES
         (${siteId}::uuid, ${tenantId}::uuid, ${body.initialSite.siteCode.trim().toUpperCase()},
+         ${(body.initialSite.siteName || body.initialSite.siteCode).trim()},
+         ${(body.initialSite.city || 'On-premises').trim()},
+         ${(body.customer.region || 'Unassigned').trim()},
          'ACTIVE', ${body.initialSite.timezone.trim()}, 'SINGLE_SITE_LAN',
          'CUSTOMER_SITE', ${body.initialSite.connectivityProfile}, ${body.initialSite.maintenanceWindow.trim()})
     `;

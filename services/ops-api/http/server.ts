@@ -9,7 +9,10 @@
  *   Keycloak end-session logout.
  */
 
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { logError, logInfo, logWarn } from './logger.ts';
+import { consumeOidcTransaction, saveOidcTransaction } from './oidc-state.ts';
 import { PrismaClient } from '@prisma/client';
 import {
   buildAuthorizationUrl,
@@ -97,10 +100,7 @@ const OIDC_CONFIG: OidcConfig = {
 };
 
 const prisma = new PrismaClient();
-const pendingFlows = new Map<
-  string,
-  { nonce: string; codeVerifier: string; nextPath: string; expiresAt: number }
->();
+const STARTED_AT = Date.now();
 
 function parseCookies(req: IncomingMessage): Record<string, string> {
   const header = req.headers.cookie;
@@ -143,7 +143,7 @@ async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
 function setCors(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', CONSOLE_ORIGIN);
   res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
 }
 
@@ -166,15 +166,72 @@ function sanitizeNext(raw: string | null): string {
 }
 
 const server = createServer(async (req, res) => {
+  const startedAt = Date.now();
+  const requestId =
+    (typeof req.headers['x-request-id'] === 'string' && req.headers['x-request-id'].trim()) ||
+    randomUUID();
+  res.setHeader('x-request-id', requestId);
   setCors(res);
+
+  const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
+  const pathname = url.pathname;
+
+  res.on('finish', () => {
+    if (pathname === '/healthz') return;
+    logInfo('http.request', {
+      requestId,
+      method: req.method ?? 'GET',
+      path: pathname,
+      status: res.statusCode,
+      durationMs: Date.now() - startedAt,
+    });
+  });
+
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
     res.end();
     return;
   }
 
-  const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
-  const pathname = url.pathname;
+  if (req.method === 'GET' && pathname === '/healthz') {
+    sendJson(res, 200, {
+      status: 'ok',
+      service: 'zypoops-ops-api',
+      uptimeSec: Math.floor((Date.now() - STARTED_AT) / 1000),
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/readyz') {
+    const checks: Record<string, { ok: boolean; error?: string }> = {
+      postgres: { ok: false },
+      keycloak: { ok: false },
+    };
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      checks.postgres = { ok: true };
+    } catch (err) {
+      checks.postgres = { ok: false, error: err instanceof Error ? err.message : 'DB unreachable' };
+    }
+    try {
+      const kcRes = await fetch(
+        `${OIDC_CONFIG.issuer.replace(/\/+$/, '')}/.well-known/openid-configuration`,
+        { signal: AbortSignal.timeout(3000) },
+      );
+      checks.keycloak = kcRes.ok
+        ? { ok: true }
+        : { ok: false, error: `HTTP ${kcRes.status}` };
+    } catch (err) {
+      checks.keycloak = { ok: false, error: err instanceof Error ? err.message : 'IdP unreachable' };
+    }
+    const ready = checks.postgres.ok && checks.keycloak.ok;
+    sendJson(res, ready ? 200 : 503, {
+      status: ready ? 'ready' : 'degraded',
+      checks,
+    });
+    return;
+  }
+
   const cookies = parseCookies(req);
 
   try {
@@ -183,12 +240,7 @@ const server = createServer(async (req, res) => {
       const loginHint = url.searchParams.get('login_hint') ?? undefined;
       const forcePrompt = url.searchParams.get('prompt') === 'login';
       const pkce = createPkceFlow(nextPath);
-      pendingFlows.set(pkce.state, {
-        nonce: pkce.nonce,
-        codeVerifier: pkce.codeVerifier,
-        nextPath: pkce.nextPath,
-        expiresAt: Date.now() + 5 * 60 * 1000,
-      });
+      await saveOidcTransaction(prisma, pkce);
       redirect(
         res,
         buildAuthorizationUrl(OIDC_CONFIG, pkce, loginHint, forcePrompt),
@@ -199,10 +251,10 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/v1/auth/oidc/callback') {
       const state = url.searchParams.get('state') ?? '';
       const code = url.searchParams.get('code') ?? '';
-      const flow = pendingFlows.get(state);
-      pendingFlows.delete(state);
+      const flow = state ? await consumeOidcTransaction(prisma, state) : null;
 
-      if (!flow || flow.expiresAt < Date.now() || !code) {
+      if (!flow || !code) {
+        logWarn('oidc.callback.invalid_state', { requestId, path: pathname });
         redirect(res, `${CONSOLE_ORIGIN}/login?reason=invalid`);
         return;
       }
@@ -578,6 +630,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && pathname === '/api/v1/deployments') {
+      res.setHeader('X-ZypoOps-Feature-Status', 'APPROVAL_GATED');
       sendJson(res, 200, []);
       return;
     }
@@ -595,12 +648,37 @@ const server = createServer(async (req, res) => {
       });
       return;
     }
+    logError('http.unhandled_error', err, {
+      requestId,
+      method: req.method ?? 'GET',
+      path: pathname,
+      status: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+    });
     sendJson(res, 500, {
       code: 'OPERATION_REJECTED',
       message: 'An internal operations error occurred.',
+      requestId,
     });
   }
 });
+
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logInfo('server.shutdown', { message: `Received ${signal}; closing HTTP server and Prisma client.` });
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+    } finally {
+      process.exit(0);
+    }
+  });
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(

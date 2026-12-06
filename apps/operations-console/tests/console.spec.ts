@@ -1,14 +1,20 @@
 import { expect, test } from '@playwright/test';
-import {
-  alerts,
-  expiring,
-  healthy,
-  initialCustomers,
-  installations,
-  offline,
-  online,
-  sites,
-} from '../lib/fleet';
+import { SEED_FIXTURE } from '../data/fixtures/dev-fleet-fixture';
+
+const initialCustomers = SEED_FIXTURE.customers;
+const sites = SEED_FIXTURE.sites;
+const installations = SEED_FIXTURE.installations;
+const expiring = installations
+  .filter((i) => i.entitlement.daysRemaining !== null && i.entitlement.daysRemaining <= 30)
+  .sort((a, b) => (a.entitlement.daysRemaining ?? 999) - (b.entitlement.daysRemaining ?? 999));
+const offline = installations.filter((i) => i.connectivity === 'OFFLINE');
+const healthy = installations.filter((i) => i.currentHealth === 'HEALTHY' && i.freshness === 'FRESH');
+const online = installations.filter((i) => i.connectivity === 'ONLINE').length;
+const alerts = [
+  { id: 'connectivity', title: 'Installations offline', count: offline.length, detail: 'No recent verified heartbeat (stale evidence)', severity: 'Critical', filter: 'Offline' },
+  { id: 'licences', title: 'Licences expiring soon', count: expiring.length, detail: 'Due within 30 days', severity: 'Warning', filter: 'Expiring' },
+  { id: 'health', title: 'Degraded installations', count: installations.filter((i) => i.currentHealth === 'DEGRADED').length, detail: 'Health review required', severity: 'Advisory', filter: 'Degraded' },
+];
 import { captureScreenshot, getLocalStorageKeys } from './test-utils';
 
 test('dashboard totals, connectivity history and alert drill-down agree with inventory', async ({

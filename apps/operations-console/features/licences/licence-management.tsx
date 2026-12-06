@@ -35,6 +35,8 @@ export function LicenceDirectoryView() {
   const { config } = useDataLayer();
   const [items, setItems] = useState<LicenceListRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -43,11 +45,20 @@ export function LicenceDirectoryView() {
         setLoading(false);
         return;
       }
+      setLoading(true);
+      setLoadError(null);
       try {
         const res = await fetch(`${config.apiBaseUrl}/api/v1/licences`, {
           credentials: 'include',
         });
-        if (res.ok && active) setItems((await res.json()) as LicenceListRecord[]);
+        if (!res.ok) {
+          const err = (await res.json().catch(() => ({}))) as { message?: string };
+          if (active) setLoadError(err.message ?? `Failed to load licences (HTTP ${res.status}).`);
+          return;
+        }
+        if (active) setItems((await res.json()) as LicenceListRecord[]);
+      } catch {
+        if (active) setLoadError('Could not reach the Operations API to load licences.');
       } finally {
         if (active) setLoading(false);
       }
@@ -56,7 +67,7 @@ export function LicenceDirectoryView() {
     return () => {
       active = false;
     };
-  }, [config.apiBaseUrl]);
+  }, [config.apiBaseUrl, reloadTick]);
 
   if (loading) return <Skeleton label="Loading licence directory" />;
 
@@ -81,7 +92,14 @@ export function LicenceDirectoryView() {
       </div>
 
       <section className="panel">
-        {items.length === 0 ? (
+        {loadError ? (
+          <div className="panel-pad">
+            <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 12 }}>
+              <p>{loadError}</p>
+            </div>
+            <Button size="sm" onClick={() => setReloadTick((n) => n + 1)}>Retry</Button>
+          </div>
+        ) : items.length === 0 ? (
           <EmptyState
             title="No licences or proposals yet"
             description="Prepare a durable licence proposal for a registered customer site and product."
@@ -134,7 +152,7 @@ export function LicenceDirectoryView() {
 export function LicenceCreateView() {
   const router = useRouter();
   const { config } = useDataLayer();
-  const [customers, setCustomers] = useState<Array<{ id: string; name: string }>>([]);
+  const [customers, setCustomers] = useState<Array<{ id: string; name?: string; legalName?: string }>>([]);
   const [sites, setSites] = useState<Array<{ id: string; customerId: string; name: string }>>([]);
   const [products, setProducts] = useState<Array<{ id: string; name: string; productKey: string }>>([]);
   const [customerId, setCustomerId] = useState('');
@@ -232,7 +250,7 @@ export function LicenceCreateView() {
                           >
               <option value="">Select customer…</option>
               {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{c.legalName ?? c.name ?? c.id}</option>
               ))}
             </Select>
           </div>
@@ -340,19 +358,48 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
   const [record, setRecord] = useState<LicenceListRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [gateNote, setGateNote] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  useEffect(() => {
+  async function loadRecord() {
     if (!config.apiBaseUrl) {
       setLoading(false);
       return;
     }
-    void fetch(`${config.apiBaseUrl}/api/v1/licences/${licenceId}`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((payload: { licence?: LicenceListRecord } | null) => {
-        setRecord(payload?.licence ?? null);
-      })
-      .finally(() => setLoading(false));
+    try {
+      const r = await fetch(`${config.apiBaseUrl}/api/v1/licences/${licenceId}`, { credentials: 'include' });
+      const payload = r.ok ? ((await r.json()) as { licence?: LicenceListRecord }) : null;
+      setRecord(payload?.licence ?? null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadRecord();
   }, [config.apiBaseUrl, licenceId]);
+
+  async function transitionStatus(nextStatus: 'PROPOSED' | 'APPROVED_PENDING_SIGNING' | 'REJECTED' | 'SUPERSEDED') {
+    if (!config.apiBaseUrl) return;
+    setStatusError(null);
+    setUpdatingStatus(true);
+    try {
+      const res = await fetch(`${config.apiBaseUrl}/api/v1/licences/${licenceId}/status`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        setStatusError(err.message ?? 'Could not transition proposal status.');
+        return;
+      }
+      await loadRecord();
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
 
   if (loading) return <Skeleton label="Loading licence details" />;
   if (!record) {
@@ -388,7 +435,27 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
         <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 14 }}>
           Valid until: <strong>{new Date(record.validUntil).toLocaleDateString()}</strong>. Historical clinical access is preserved in <code>WARN_ONLY</code> mode upon expiry or connectivity loss.
         </p>
-        <div style={{ marginTop: 18 }}>
+        {statusError && (
+          <div className="auth-alert auth-alert-error" role="alert" style={{ marginTop: 14 }}>
+            <p>{statusError}</p>
+          </div>
+        )}
+        <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {record.recordType === 'PROPOSAL' && record.status === 'DRAFT' && (
+            <Button size="sm" variant="primary" loading={updatingStatus} onClick={() => void transitionStatus('PROPOSED')}>
+              Submit proposal
+            </Button>
+          )}
+          {record.recordType === 'PROPOSAL' && record.status === 'PROPOSED' && (
+            <Button size="sm" variant="primary" loading={updatingStatus} onClick={() => void transitionStatus('APPROVED_PENDING_SIGNING')}>
+              Approve pending signing
+            </Button>
+          )}
+          {record.recordType === 'PROPOSAL' && (record.status === 'DRAFT' || record.status === 'PROPOSED' || record.status === 'APPROVED_PENDING_SIGNING') && (
+            <Button size="sm" variant="danger" loading={updatingStatus} onClick={() => void transitionStatus('REJECTED')}>
+              Reject proposal
+            </Button>
+          )}
           <Button
             disabled
             onClick={() =>
@@ -397,8 +464,8 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
           >
             Issue signed MC-08 entitlement (approval-gated)
           </Button>
-          {gateNote && <p style={{ fontSize: 12, color: 'var(--amber-fg)', marginTop: 8 }}>{gateNote}</p>}
         </div>
+        {gateNote && <p style={{ fontSize: 12, color: 'var(--amber-fg)', marginTop: 8 }}>{gateNote}</p>}
       </section>
     </>
   );

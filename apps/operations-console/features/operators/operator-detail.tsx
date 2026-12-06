@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ShieldOff, UserCheck, UserX } from 'lucide-react';
+import { ArrowLeft, Mail, Plus, ShieldOff, Trash2, UserCheck, UserX } from 'lucide-react';
 import { hasPermission, useAuth } from '../../auth';
 import {
+  useDataLayer,
   useMutation,
   useOperationsApi,
   useQuery,
@@ -18,6 +19,7 @@ import {
   ErrorState,
   PageHeader,
   PanelHeader,
+  Select,
   Skeleton,
   StatusBadge,
   useToast,
@@ -26,6 +28,11 @@ import { ActivityRowsList } from '../dashboard/operations-dashboard';
 
 export function OperatorDetail({ id }: { id: string }) {
   const api = useOperationsApi();
+  const { config } = useDataLayer();
+  const [assignTenantId, setAssignTenantId] = useState('');
+  const [assignRole, setAssignRole] = useState<'operator' | 'provisioner' | 'readonly_auditor' | 'operations_admin'>('operator');
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [retryBusy, setRetryBusy] = useState(false);
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const { notify } = useToast();
@@ -91,6 +98,62 @@ export function OperatorDetail({ id }: { id: string }) {
   const { operator, activity } = query.data;
   const canManage = hasPermission(session, 'operators:manage');
 
+  async function handleRetryInvite() {
+    if (!config.apiBaseUrl) return;
+    setRetryBusy(true);
+    try {
+      const res = await fetch(`${config.apiBaseUrl}/api/v1/operators/${encodeURIComponent(id)}/retry-invite`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        notify({ title: 'Invitation retry failed', description: err.message ?? 'Could not resend Keycloak invite.', tone: 'warning' });
+        return;
+      }
+      queryClient.invalidateQueries(['operators']);
+      notify({ title: 'Keycloak invitation resent', description: `Activation email re-dispatched for ${operator.email}.`, tone: 'success' });
+    } finally {
+      setRetryBusy(false);
+    }
+  }
+
+  async function handleAddAssignment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!config.apiBaseUrl || !assignTenantId.trim()) return;
+    setAssignBusy(true);
+    try {
+      const res = await fetch(`${config.apiBaseUrl}/api/v1/operators/${encodeURIComponent(id)}/assignments`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: assignTenantId.trim(), roleCode: assignRole, siteId: null }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        notify({ title: 'Scope assignment failed', description: err.message ?? 'Could not add assignment.', tone: 'warning' });
+        return;
+      }
+      setAssignTenantId('');
+      queryClient.invalidateQueries(['operators']);
+      notify({ title: 'Assignment added', description: `Granted ${assignRole} scope.`, tone: 'success' });
+    } finally {
+      setAssignBusy(false);
+    }
+  }
+
+  async function handleRemoveAssignment(assignmentId: string) {
+    if (!config.apiBaseUrl) return;
+    const res = await fetch(
+      `${config.apiBaseUrl}/api/v1/operators/${encodeURIComponent(id)}/assignments/${encodeURIComponent(assignmentId)}`,
+      { method: 'DELETE', credentials: 'include' },
+    );
+    if (res.ok) {
+      queryClient.invalidateQueries(['operators']);
+      notify({ title: 'Assignment removed', description: 'Tenant/site scope revoked.', tone: 'warning' });
+    }
+  }
+
   return (
     <>
       <Link href="/operators" className="back-link">
@@ -113,6 +176,16 @@ export function OperatorDetail({ id }: { id: string }) {
                     : 'red'
               }
             />
+            {canManage && operator.status === 'INVITED' && (
+              <Button
+                variant="secondary"
+                loading={retryBusy}
+                icon={<Mail size={14} />}
+                onClick={() => void handleRetryInvite()}
+              >
+                Retry invite
+              </Button>
+            )}
             {canManage && operator.status !== 'DEACTIVATED' && (
               <Button
                 variant="secondary"
@@ -161,17 +234,59 @@ export function OperatorDetail({ id }: { id: string }) {
         />
         <DataTable
           caption="Operator scope assignments"
-          headers={['Role', 'Tenant scope', 'Site scope', 'Valid until']}
+          headers={canManage ? ['Role', 'Tenant scope', 'Site scope', 'Valid until', 'Actions'] : ['Role', 'Tenant scope', 'Site scope', 'Valid until']}
         >
-          {operator.assignments.map((a, idx) => (
-            <tr key={`${a.role}-${idx}`}>
-              <td className="mono">{a.role}</td>
-              <td>{a.tenantName}</td>
-              <td>{a.siteName ?? 'All sites in tenant'}</td>
-              <td>{a.validUntil ? a.validUntil.slice(0, 10) : 'Indefinite'}</td>
-            </tr>
-          ))}
+          {operator.assignments.map((a, idx) => {
+            const assignmentId = (a as { id?: string }).id;
+            return (
+              <tr key={assignmentId ?? `${a.role}-${idx}`}>
+                <td className="mono">{a.role}</td>
+                <td>{a.tenantName}</td>
+                <td>{a.siteName ?? 'All sites in tenant'}</td>
+                <td>{a.validUntil ? a.validUntil.slice(0, 10) : 'Indefinite'}</td>
+                {canManage && (
+                  <td>
+                    {assignmentId ? (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        icon={<Trash2 size={13} />}
+                        onClick={() => void handleRemoveAssignment(assignmentId)}
+                      >
+                        Remove
+                      </Button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </DataTable>
+        {canManage && (
+          <form onSubmit={handleAddAssignment} className="panel-pad" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--line)' }}>
+            <input
+              value={assignTenantId}
+              onChange={(e) => setAssignTenantId(e.target.value)}
+              placeholder="Tenant UUID"
+              className="search-field"
+              style={{ flex: 1, minWidth: 220, height: 38, padding: '0 10px' }}
+              required
+            />
+            <div style={{ minWidth: 180 }}>
+              <Select value={assignRole} onChange={(e) => setAssignRole(e.target.value as typeof assignRole)}>
+                <option value="operator">operator</option>
+                <option value="provisioner">provisioner</option>
+                <option value="readonly_auditor">readonly_auditor</option>
+                <option value="operations_admin">operations_admin</option>
+              </Select>
+            </div>
+            <Button type="submit" size="sm" variant="primary" loading={assignBusy} icon={<Plus size={14} />}>
+              Add assignment
+            </Button>
+          </form>
+        )}
       </section>
 
       <section className="panel spaced">

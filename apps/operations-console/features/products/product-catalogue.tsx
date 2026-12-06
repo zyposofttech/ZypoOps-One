@@ -10,6 +10,7 @@ import {
   DataTable,
   EmptyState,
   PageHeader,
+  Select,
   Skeleton,
 } from '../../components/ui';
 
@@ -32,6 +33,8 @@ export function ProductDirectoryView() {
   const [items, setItems] = useState<ProductCatalogueItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -40,13 +43,22 @@ export function ProductDirectoryView() {
         setLoading(false);
         return;
       }
+      setLoading(true);
+      setLoadError(null);
       try {
         const res = await fetch(`${config.apiBaseUrl}/api/v1/products`, {
           credentials: 'include',
         });
-        if (res.ok && active) {
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { message?: string };
+          if (active) setLoadError(body.message ?? `Failed to load product catalogue (HTTP ${res.status}).`);
+          return;
+        }
+        if (active) {
           setItems((await res.json()) as ProductCatalogueItem[]);
         }
+      } catch {
+        if (active) setLoadError('Could not reach the Operations API to load products.');
       } finally {
         if (active) setLoading(false);
       }
@@ -55,7 +67,7 @@ export function ProductDirectoryView() {
     return () => {
       active = false;
     };
-  }, [config.apiBaseUrl]);
+  }, [config.apiBaseUrl, reloadTick]);
 
   const filtered = items.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -95,7 +107,14 @@ export function ProductDirectoryView() {
           </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {loadError ? (
+          <div className="panel-pad">
+            <div className="auth-alert auth-alert-error" role="alert" style={{ marginBottom: 12 }}>
+              <p>{loadError}</p>
+            </div>
+            <Button size="sm" onClick={() => setReloadTick((n) => n + 1)}>Retry</Button>
+          </div>
+        ) : filtered.length === 0 ? (
           <EmptyState
             title="No products registered yet"
             description="Create a product catalogue entry to configure editions, capability modules, and licence proposals."
@@ -303,14 +322,66 @@ export function ProductDetailView({ productId }: { productId: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [modKey, setModKey] = useState('');
   const [modName, setModName] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editLifecycle, setEditLifecycle] = useState('ACTIVE');
+  const [editNotice, setEditNotice] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   async function reload() {
     if (!config.apiBaseUrl) return;
-    const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}`, {
-      credentials: 'include',
-    });
-    if (res.ok) setData(await res.json());
+    setLoadError(null);
+    try {
+      const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        setLoadError(err.message ?? `Failed to load product (HTTP ${res.status}).`);
+        return;
+      }
+      const next = await res.json();
+      setData(next);
+      setEditName(next.product?.name ?? '');
+      setEditCategory(next.product?.category ?? '');
+      setEditDescription(next.product?.description ?? '');
+      setEditLifecycle(next.product?.lifecycleStatus ?? 'ACTIVE');
+    } catch {
+      setLoadError('Could not reach the Operations API.');
+    }
+  }
+
+  async function saveProductMetadata(e: React.FormEvent) {
+    e.preventDefault();
+    if (!config.apiBaseUrl) return;
+    setActionError(null);
+    setEditNotice(null);
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`${config.apiBaseUrl}/api/v1/products/${productId}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editName,
+          category: editCategory,
+          description: editDescription,
+          lifecycleStatus: editLifecycle,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        setActionError(err.message ?? 'Could not update product metadata.');
+        return;
+      }
+      setEditNotice('Product metadata updated.');
+      await reload();
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
   useEffect(() => {
@@ -362,7 +433,7 @@ export function ProductDetailView({ productId }: { productId: string }) {
   if (!data) {
     return (
       <section className="panel">
-        <EmptyState title="Product not found" description="The requested product catalogue entry could not be found.">
+        <EmptyState title="Product not found" description={loadError ?? "The requested product catalogue entry could not be found."}>
           <Link href="/products" className="button primary">Back to catalogue</Link>
         </EmptyState>
       </section>
@@ -380,6 +451,40 @@ export function ProductDetailView({ productId }: { productId: string }) {
           </Link>
         }
       />
+
+      <section className="panel panel-pad" style={{ marginBottom: 18 }}>
+        <h2>Product metadata &amp; lifecycle</h2>
+        {editNotice && (
+          <div className="auth-notice" role="status" style={{ marginTop: 10 }}>
+            <p>{editNotice}</p>
+          </div>
+        )}
+        <form onSubmit={saveProductMetadata} style={{ marginTop: 14, display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div>
+            <label htmlFor="edit-prod-name" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Product name</label>
+            <input id="edit-prod-name" value={editName} onChange={(e) => setEditName(e.target.value)} className="search-field" style={{ width: '100%', padding: '0 10px', height: 38 }} required />
+          </div>
+          <div>
+            <label htmlFor="edit-prod-cat" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Category</label>
+            <input id="edit-prod-cat" value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="search-field" style={{ width: '100%', padding: '0 10px', height: 38 }} />
+          </div>
+          <div>
+            <label htmlFor="edit-prod-life" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Lifecycle status</label>
+            <Select id="edit-prod-life" value={editLifecycle} onChange={(e) => setEditLifecycle(e.target.value)}>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="DEPRECATED">DEPRECATED</option>
+              <option value="RETIRED">RETIRED</option>
+            </Select>
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label htmlFor="edit-prod-desc" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Description</label>
+            <input id="edit-prod-desc" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="search-field" style={{ width: '100%', padding: '0 10px', height: 38 }} />
+          </div>
+          <div>
+            <Button type="submit" size="sm" variant="primary" loading={savingEdit}>Save changes</Button>
+          </div>
+        </form>
+      </section>
 
       <div className="batch3-grid-2">
         <section className="panel panel-pad">

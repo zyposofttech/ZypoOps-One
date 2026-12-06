@@ -1,0 +1,5 @@
+# Files to remove or untrack locally during Consolidated Engineering Recovery v1.0 (ZOP-F-014, ZOP-F-016)
+apps/operations-console/lib/fleet.ts
+apps/operations-console/pnpm-lock.yaml
+apps/operations-console/.env.local
+REMOVED_FILES.txt

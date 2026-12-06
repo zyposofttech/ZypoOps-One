@@ -106,7 +106,19 @@ export async function handleGetInstallationById(
       product_key: string | null;
       site_code: string;
       site_name: string;
+      site_city: string;
+      site_region: string;
+      site_status: string;
+      site_timezone: string | null;
+      site_connectivity: string | null;
+      site_maintenance: string | null;
       legal_name: string;
+      tenant_status: string;
+      support_tier: string | null;
+      contact_ref: string | null;
+      contract_ref: string | null;
+      approver_ref: string | null;
+      deployment_constraint: string | null;
     }>
   >`
     SELECT
@@ -118,11 +130,23 @@ export async function handleGetInstallationById(
       i.host_binding_sha256,
       i.product_key,
       s.site_code,
-      s.display_name AS site_name,
-      c.legal_name
+      COALESCE(NULLIF(s.display_name, ''), s.site_code) AS site_name,
+      COALESCE(NULLIF(s.city, ''), 'On-premises') AS site_city,
+      COALESCE(NULLIF(s.region, ''), 'Unassigned') AS site_region,
+      s.status AS site_status,
+      s.timezone AS site_timezone,
+      s.connectivity AS site_connectivity,
+      s.maintenance AS site_maintenance,
+      t.legal_name,
+      t.status AS tenant_status,
+      t.support_tier,
+      t.contact_ref,
+      t.contract_ref,
+      t.approver_ref,
+      t.deployment_constraint
     FROM zop.installation i
     JOIN zop.site s ON s.id = i.site_id AND s.tenant_id = i.tenant_id
-    JOIN zop.customer_legal_entity c ON c.tenant_id = i.tenant_id
+    JOIN zop.tenant t ON t.id = i.tenant_id
     WHERE i.id = ${installationId}::uuid
     LIMIT 1
   `;
@@ -132,37 +156,81 @@ export async function handleGetInstallationById(
     throw new HttpApiError(404, 'NOT_FOUND', 'Installation not found.');
   }
 
+  const productKey = row.product_key ?? 'unassigned';
+  const productName =
+    productKey === 'zypodiagnostic-one'
+      ? 'ZypoDiagnostic One'
+      : productKey === 'zyposono-one'
+        ? 'ZypoSono One'
+        : productKey === 'unassigned'
+          ? 'Unassigned product'
+          : productKey;
+
   return {
     installation: {
       id: row.id,
       siteId: row.site_id,
       siteName: row.site_name,
       customerId: row.tenant_id,
-      customerName: row.legal_name,
-      productKey: row.product_key ?? 'unassigned',
-      productName: row.product_key ?? 'Unassigned product',
-      version: 'Unverified (not yet deployed)',
-      status: row.status,
-      health: 'Unknown',
-      agentState: 'UNENROLLED',
-      hostBindingSha256: row.host_binding_sha256,
       installationEpoch: row.installation_epoch,
-      entitlement: { status: 'Not assigned', daysRemaining: null },
+      registrationStatus: row.status === 'REGISTERED' ? 'REGISTERED' : 'RETIRED',
+      productKey,
+      productName,
+      version: null,
+      agentStatus: 'UNENROLLED',
+      currentHealth: 'UNKNOWN',
+      lastKnownHealth: null,
+      freshness: 'UNKNOWN',
+      lastVerifiedAt: null,
+      connectivity: 'UNVERIFIED',
+      hostBindingSha256: row.host_binding_sha256,
+      components: [],
+      entitlement: {
+        productKey,
+        state: 'UNKNOWN',
+        policyEpoch: 0,
+        expiresAt: null,
+        daysRemaining: null,
+        postGraceMode: 'WARN_ONLY',
+      },
     },
     site: {
       id: row.site_id,
-      customerId: row.tenant_id,
-      customerName: row.legal_name,
       siteCode: row.site_code,
       name: row.site_name,
-      city: 'Local site',
-      region: 'Configured',
-      status: 'Active',
+      customerId: row.tenant_id,
+      customerName: row.legal_name,
+      city: row.site_city,
+      region: row.site_region,
+      status: row.site_status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+      timezone: row.site_timezone ?? 'Asia/Kolkata',
+      deploymentProfile: 'SINGLE_SITE_LAN',
+      dataLocation: 'CUSTOMER_SITE',
+      connectivityProfile:
+        row.site_connectivity === 'INTERMITTENT' ? 'INTERMITTENT' : 'LAN',
+      maintenanceWindow: row.site_maintenance ?? 'SUN-0200-0400-IST',
+      installationCount: 1,
+      onlineCount: 0,
+      aggregateHealth: 'UNKNOWN',
+      healthFreshness: 'UNKNOWN',
     },
     customer: {
       id: row.tenant_id,
-      name: row.legal_name,
-      status: 'Active',
+      legalName: row.legal_name,
+      canonicalLifecycle: row.tenant_status,
+      lifecycle:
+        row.tenant_status === 'ACTIVE'
+          ? 'Active'
+          : row.tenant_status === 'EXITED'
+            ? 'Exited'
+            : 'Onboarding',
+      region: row.site_region,
+      supportTier: row.support_tier === 'Enterprise' ? 'Enterprise' : 'Standard',
+      contactRef: row.contact_ref ?? '',
+      contractRef: row.contract_ref ?? '',
+      approverRef: row.approver_ref ?? '',
+      deploymentConstraint: row.deployment_constraint ?? 'STANDARD-ONPREM',
+      siteCount: 1,
     },
     history: [],
   };
