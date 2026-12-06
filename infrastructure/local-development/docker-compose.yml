@@ -1,12 +1,12 @@
-# ZypoOps One — Isolated Local Development Infrastructure (Batch 2)
+# ZypoOps One — Isolated Local Development Infrastructure (P2 Auth + Mailpit)
 #
 # Services:
-#   - postgres-ops (127.0.0.1:5432): ZypoOps operations database (PostgreSQL 16)
+#   - postgres-ops (127.0.0.1:5439): ZypoOps operations database (PostgreSQL 16)
 #   - postgres-keycloak (internal): Dedicated Keycloak persistence (separate from ops DB)
-#   - keycloak (127.0.0.1:8080): Isolated local OIDC IdP (pinned Keycloak 26.0.7)
+#   - keycloak (127.0.0.1:8080): Isolated local OIDC IdP (pinned Keycloak 26.0.7 + zypoops theme)
+#   - mailpit (SMTP internal :1025, Web UI 127.0.0.1:8025): Local password-reset email inbox
 #
 # Usage:
-#   Copy .env.dev.example to .env.dev and supply local dev passwords before starting:
 #   docker compose --env-file .env.dev -f infrastructure/local-development/docker-compose.yml up -d
 
 services:
@@ -44,6 +44,13 @@ services:
       timeout: 3s
       retries: 15
 
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    container_name: zypoops-mailpit-dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.7
     container_name: zypoops-keycloak-dev
@@ -51,6 +58,10 @@ services:
     depends_on:
       postgres-keycloak:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command:
       - start-dev
       - --import-realm
@@ -67,6 +78,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./keycloak/zypoops-dev-realm.json:/opt/keycloak/data/import/zypoops-dev-realm.json:ro
+      - ./keycloak/themes/zypoops:/opt/keycloak/themes/zypoops:ro
 
 volumes:
   zypoops_ops_pgdata:

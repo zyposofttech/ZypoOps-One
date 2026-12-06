@@ -1,19 +1,16 @@
 /**
  * Secure first-operator provisioning script for isolated local development.
  *
- * Creates an individual operator account in local Keycloak (zypoops-dev realm)
- * and registers the corresponding zop.operator_account row in PostgreSQL.
- *
- * Never commits passwords: pass FIRST_OPERATOR_PASSWORD via environment variable
- * (and KC_ADMIN_PASSWORD from .env.dev).
+ * Supports both distinct login ID (FIRST_OPERATOR_USERNAME) and registered email
+ * (FIRST_OPERATOR_EMAIL), defaulting username to email for full compatibility
+ * with existing provisioned operators. Preserves issuer + subject binding.
  *
  * Usage:
- *   $env:KC_ADMIN_PASSWORD = '...'
- *   $env:FIRST_OPERATOR_EMAIL = 'admin@zyposoft.local'
+ *   $env:FIRST_OPERATOR_EMAIL = 'admin@zyposoft.com'
+ *   $env:FIRST_OPERATOR_USERNAME = 'admin.ops'   # optional; defaults to email
  *   $env:FIRST_OPERATOR_NAME = 'Local Operations Admin'
  *   $env:FIRST_OPERATOR_PASSWORD = '...'
- *   $env:DATABASE_URL = 'postgresql://zop_admin:...@127.0.0.1:5432/zypoops_dev'
- *   node infrastructure/local-development/provision-first-operator.mjs
+ *   pnpm ops:provision-operator
  */
 
 import { randomUUID } from 'node:crypto';
@@ -24,6 +21,7 @@ const REALM = process.env.KEYCLOAK_REALM || 'zypoops-dev';
 const KC_ADMIN_USER = process.env.KC_ADMIN_USER || 'kc-admin';
 const KC_ADMIN_PASSWORD = process.env.KC_ADMIN_PASSWORD;
 const EMAIL = (process.env.FIRST_OPERATOR_EMAIL || '').trim().toLowerCase();
+const USERNAME = (process.env.FIRST_OPERATOR_USERNAME || EMAIL).trim().toLowerCase();
 const DISPLAY_NAME = (process.env.FIRST_OPERATOR_NAME || '').trim();
 const PASSWORD = process.env.FIRST_OPERATOR_PASSWORD;
 
@@ -56,13 +54,14 @@ async function getAdminToken() {
 }
 
 async function ensureKeycloakUser(token) {
-  const search = await fetch(
+  // Check by email first to preserve existing operator subject without duplicating
+  const byEmail = await fetch(
     `${KC_URL}/admin/realms/${REALM}/users?email=${encodeURIComponent(EMAIL)}&exact=true`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-  const existing = await search.json();
+  const existing = await byEmail.json();
   if (Array.isArray(existing) && existing.length > 0) {
-    return existing[0].id;
+    return { id: existing[0].id, username: existing[0].username };
   }
 
   const [firstName, ...rest] = DISPLAY_NAME.split(/\s+/);
@@ -75,7 +74,7 @@ async function ensureKeycloakUser(token) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      username: EMAIL,
+      username: USERNAME,
       email: EMAIL,
       firstName,
       lastName,
@@ -101,12 +100,12 @@ async function ensureKeycloakUser(token) {
   if (!subject) {
     throw new Error('Keycloak did not return created user ID.');
   }
-  return subject;
+  return { id: subject, username: USERNAME };
 }
 
 async function main() {
   const token = await getAdminToken();
-  const subject = await ensureKeycloakUser(token);
+  const { id: subject, username } = await ensureKeycloakUser(token);
   const issuer = `${KC_URL}/realms/${REALM}`;
   const prisma = new PrismaClient();
   try {
@@ -118,10 +117,9 @@ async function main() {
       SET email = EXCLUDED.email,
           display_name = EXCLUDED.display_name,
           status = 'ACTIVE',
-          global_role = 'operations_admin',
           updated_at = now()
     `;
-    console.log(`Provisioned first operator: ${DISPLAY_NAME} <${EMAIL}>`);
+    console.log(`Provisioned operator: ${DISPLAY_NAME} (login ID: ${username}, email: ${EMAIL})`);
     console.log(`Keycloak issuer: ${issuer}`);
     console.log(`Keycloak subject: ${subject}`);
   } finally {

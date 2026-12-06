@@ -1,13 +1,12 @@
 'use client';
 
 /**
- * Protected Operations Console Application Shell (Waves A, B, E).
+ * Protected Operations Console Application Shell.
  *
  * Security & Persistence boundaries:
- * - Server-side middleware enforces login-first redirect for operational routes.
- * - Client-side session checks prevent rendering the dashboard when loading,
- *   unauthenticated, unconfigured, or expired (redirecting cleanly to /login
- *   without redirect loops).
+ * - Server-side proxy.ts enforces login-first redirect for operational routes.
+ * - Explicit sign-out revokes the PostgreSQL session and redirects through
+ *   Keycloak end-session logout so SSO is terminated cleanly without silent re-auth.
  * - localStorage is used STRICTLY for non-sensitive UI preferences (theme,
  *   notification read state). Business records are NEVER stored in localStorage.
  */
@@ -35,6 +34,7 @@ import {
   Moon,
   PanelLeftClose,
   PlugZap,
+  Plus,
   Search,
   Sun,
   TriangleAlert,
@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [read, setRead] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -236,7 +236,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  // Prevent unauthenticated dashboard flash while session is loading or redirecting
   if (!isFixtureMode && !isStateRoute && !session.isAuthenticated) {
     if (session.status === 'expired') {
       return (
@@ -315,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const operatorName =
     session.operator?.displayName ?? 'Operator sign-in required';
   const operatorRole =
-    session.operator?.roleLabel ?? 'IAM pending OD05 / Q05';
+    session.operator?.roleLabel ?? 'Authentication required';
   const operatorInitials = session.operator?.initials ?? '??';
 
   return (
@@ -414,6 +413,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
               </button>
+              <div className="monitoring-pill" title={config.environmentLabel}>
+                <span className="monitoring-dot" aria-hidden="true" />
+                <span>Monitoring</span>
+                <b>{alerts.length > 0 ? `${alerts.length} alerts` : 'Live'}</b>
+              </div>
               <button
                 type="button"
                 className="icon-btn bell"
@@ -425,6 +429,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Bell size={18} />
                 {!read && alerts.length > 0 && <i />}
               </button>
+              {hasPermission(session, 'customers:write') && (
+                <Link href="/customers/new" className="button primary top-cta-btn">
+                  <Plus size={14} />
+                  <span>New customer</span>
+                </Link>
+              )}
             </div>
           </header>
 
@@ -469,7 +479,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <strong>
               {session.isAuthenticated
                 ? 'Authenticated'
-                : 'Unauthenticated (IAM pending OD05/Q05)'}
+                : 'Unauthenticated (test fixture)'}
             </strong>
           </div>
           <div className="settings-line">
@@ -495,8 +505,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="button"
                 onClick={async () => {
                   dismiss();
-                  await adapter.signOut();
-                  router.replace('/login');
+                  const { idpLogoutUrl } = await adapter.signOut();
+                  if (idpLogoutUrl) {
+                    window.location.assign(idpLogoutUrl);
+                  } else {
+                    router.replace('/login?reason=logged_out');
+                  }
                 }}
               >
                 <LogOut size={14} /> Sign out

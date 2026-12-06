@@ -5,7 +5,6 @@
  * - Client-side permissions are UX controls only; server-side API authorization
  *   and PostgreSQL RLS are the authoritative enforcement boundary.
  * - Operator administration NEVER grants implicit Agent, Helper, or clinical permissions.
- * - Production OIDC/WebAuthn integration awaits OD05 / Q05 approval.
  * - Never represent an unverified or mock profile as authenticated.
  */
 
@@ -65,7 +64,7 @@ export interface SessionState {
 }
 
 export interface SignInResult {
-  readonly status: 'IAM_PENDING_APPROVAL' | 'REDIRECTING' | 'SERVICE_UNAVAILABLE';
+  readonly status: 'IAM_UNAVAILABLE' | 'REDIRECTING' | 'SERVICE_UNAVAILABLE';
   readonly message: string;
   readonly redirectUrl?: string;
 }
@@ -73,6 +72,6 @@ export interface SignInResult {
 export interface AuthAdapter {
   readonly providerName: string;
   readonly isConfigured: boolean;
-  beginOidcSignIn(email: string, returnPath: string): Promise<SignInResult>;
-  signOut(): Promise<void>;
+  beginOidcSignIn(returnPath: string, loginHint?: string, forceLogin?: boolean): Promise<SignInResult>;
+  signOut(): Promise<{ idpLogoutUrl?: string }>;
 }

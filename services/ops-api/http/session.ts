@@ -5,8 +5,8 @@
  * - 8-hour absolute session lifetime; 30-minute sliding idle timeout.
  * - Opaque session token stored as SHA-256 hash in zop.operator_session.
  * - Verifies operator account status === 'ACTIVE' on every request.
- * - Resolves roles and explicit tenant/site assignments server-side from
- *   zop.operator_account and zop.operator_role. Never trusts browser claims.
+ * - Supports revoking all sessions for an (issuer, subject) on OIDC backchannel
+ *   logout or credential/password reset events.
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -140,7 +140,10 @@ export async function createOperatorSession(
 export async function verifyOperatorSession(
   prisma: PrismaClient,
   rawToken: string | undefined,
-): Promise<{ ok: true; context: VerifiedOperatorContext } | { ok: false; reason: 'missing' | 'invalid' | 'expired' }> {
+): Promise<
+  | { ok: true; context: VerifiedOperatorContext }
+  | { ok: false; reason: 'missing' | 'invalid' | 'expired' }
+> {
   if (!rawToken) {
     return { ok: false, reason: 'missing' };
   }
@@ -191,7 +194,6 @@ export async function verifyOperatorSession(
     return { ok: false, reason: 'expired' };
   }
 
-  // Slide idle window within the 8-hour absolute ceiling
   const nextIdle = new Date(
     Math.min(row.expires_at.getTime(), now.getTime() + IDLE_SESSION_MS),
   );
@@ -269,4 +271,22 @@ export async function revokeSessionByToken(
     SET revoked_at = now(), revocation_reason = ${reason}
     WHERE token_hash = ${tokenHash} AND revoked_at IS NULL
   `;
+}
+
+export async function revokeAllSessionsForSubject(
+  prisma: PrismaClient,
+  issuer: string,
+  subject: string,
+  reason = 'IDP_BACKCHANNEL_LOGOUT',
+): Promise<number> {
+  const count = await prisma.$executeRaw`
+    UPDATE zop.operator_session s
+    SET revoked_at = now(), revocation_reason = ${reason}
+    FROM zop.operator_account a
+    WHERE s.operator_id = a.id
+      AND a.issuer = ${issuer}
+      AND a.subject = ${subject}
+      AND s.revoked_at IS NULL
+  `;
+  return Number(count);
 }

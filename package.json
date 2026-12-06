@@ -17,6 +17,7 @@
     "db:generate": "prisma generate --schema packages/database/schema.prisma",
     "db:migrate:dev": "prisma migrate deploy --schema packages/database/schema.prisma",
     "ops:dev": "node services/ops-api/http/server.ts",
+    "ops:configure-realm": "node infrastructure/local-development/configure-dev-realm.mjs",
     "ops:provision-operator": "node infrastructure/local-development/provision-first-operator.mjs"
   },
   "dependencies": {

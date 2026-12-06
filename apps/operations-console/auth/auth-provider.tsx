@@ -3,15 +3,13 @@
 /**
  * AuthProvider for ZypoOps One Operations Console.
  *
- * Batch 2 (Wave A & D) Rules:
+ * Rules:
  * - Normal application mode NEVER fabricates a preview operator or fake session.
- * - Resolves session state via the server-side BFF endpoint (/api/auth/session)
- *   when IAM is configured, transitioning cleanly through loading -> authenticated
- *   | unauthenticated | expired.
- * - When IAM is not yet configured (pending OD05/Q05), stays in 'unconfigured'
- *   so protected routes redirect to /login with an honest status.
- * - Isolated fixture identity exists ONLY when NEXT_PUBLIC_ZYPOOPS_DATA_SOURCE=dev-fixture
- *   is explicitly set for automated UI tests.
+ * - Resolves session state via the server-side BFF endpoint (/api/auth/session).
+ * - Initiates single-step OIDC Authorization Code + PKCE redirect to the branded
+ *   Keycloak login screen without collecting raw passwords in React.
+ * - Explicit logout revokes the PostgreSQL session and returns Keycloak's
+ *   end-session URL so SSO is terminated cleanly without silent re-auth.
  */
 
 import {
@@ -135,7 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       operator,
       expiresAt,
       iamDependencyNote:
-        'Production operator sign-in requires managed OIDC + WebAuthn MFA approval under OD05 / Q05 and authorised BFF session integration.',
+        'Sign-in is temporarily unavailable because the identity service is not configured for this environment.',
     }),
     [status, operator, isFixtureOptIn, expiresAt],
   );
@@ -144,46 +142,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       providerName: config.iamConfigured
         ? config.idpDisplayName
-        : 'Pending OD05 / Q05 Approval',
-      isConfigured: config.iamConfigured,
-      async beginOidcSignIn(email: string, returnPath: string) {
+        : 'Unavailable',
+      isConfigured: config.iamConfigured && Boolean(config.apiBaseUrl),
+      async beginOidcSignIn(
+        returnPath: string,
+        loginHint?: string,
+        forceLogin = false,
+      ) {
         const safeNext = sanitizeReturnPath(returnPath);
-        if (!config.iamConfigured) {
+        if (!config.iamConfigured || !config.apiBaseUrl) {
           return {
-            status: 'IAM_PENDING_APPROVAL',
-            message: `Managed OIDC sign-in for ${email.trim()} is not enabled yet. Operator identity provider configuration awaits OD05 / Q05 approval.`,
-          };
-        }
-        if (!config.apiBaseUrl) {
-          return {
-            status: 'SERVICE_UNAVAILABLE',
+            status: 'IAM_UNAVAILABLE',
             message:
-              'The authentication gateway is not reachable. Configure NEXT_PUBLIC_ZYPOOPS_API_BASE_URL to enable OIDC sign-in.',
+              'Sign-in is currently unavailable. Please contact your Zyposoft administrator.',
           };
         }
-        const params = new URLSearchParams({
-          login_hint: email.trim(),
-          next: safeNext,
-        });
+        const params = new URLSearchParams({ next: safeNext });
+        if (loginHint?.trim()) {
+          params.set('login_hint', loginHint.trim());
+        }
+        if (forceLogin) {
+          params.set('prompt', 'login');
+        }
         const redirectUrl = `${config.apiBaseUrl}/api/v1/auth/oidc/start?${params.toString()}`;
         return {
           status: 'REDIRECTING',
-          message: `Redirecting to ${config.idpDisplayName}…`,
+          message: 'Redirecting to ZypoOps One sign-in…',
           redirectUrl,
         };
       },
       async signOut() {
+        let idpLogoutUrl: string | undefined;
         try {
-          await fetch('/api/auth/logout', {
+          const res = await fetch('/api/auth/logout', {
             method: 'POST',
             credentials: 'include',
           });
+          if (res.ok) {
+            const body = (await res.json().catch(() => null)) as {
+              idpLogoutUrl?: string;
+            } | null;
+            idpLogoutUrl = body?.idpLogoutUrl;
+          }
         } catch {
           // Proceed to clear local session state even if logout request fails.
         }
         setOperator(null);
         setExpiresAt(null);
         setStatus(config.iamConfigured ? 'unauthenticated' : 'unconfigured');
+        return { idpLogoutUrl };
       },
     }),
     [config.iamConfigured, config.idpDisplayName, config.apiBaseUrl],

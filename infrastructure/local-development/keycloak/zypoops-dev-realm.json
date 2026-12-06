@@ -1,15 +1,28 @@
 {
   "realm": "zypoops-dev",
-  "displayName": "ZypoOps One (Local Dev)",
+  "displayName": "ZypoOps One",
   "enabled": true,
   "sslRequired": "none",
+  "loginTheme": "zypoops",
+  "emailTheme": "zypoops",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "resetPasswordAllowed": false,
+  "resetPasswordAllowed": true,
   "rememberMe": false,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
+  "actionTokenGeneratedByUserLifespan": 900,
+  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername and passwordHistory(3)",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@zypoops.local",
+    "fromDisplayName": "Zyposoft / ZypoOps One",
+    "ssl": "false",
+    "starttls": "false",
+    "auth": "false"
+  },
   "clients": [
     {
       "clientId": "zypoops-console-dev",
@@ -29,7 +42,11 @@
         "http://127.0.0.1:4100"
       ],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:3410/login?reason=logged_out",
+        "backchannel.logout.url": "http://host.docker.internal:4100/api/v1/auth/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
       }
     }
   ],

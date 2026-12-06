@@ -1,26 +1,27 @@
 /**
- * Restricted Local Development HTTP/BFF Server for ZypoOps One (Batch 2).
+ * Restricted Local Development HTTP/BFF Server for ZypoOps One (Batch 2 + P2 Auth).
  *
  * Security & Governance Guards:
  * - Refuses to start in NODE_ENV=production.
  * - Requires ZOP_DEV_INTEGRATION_APPROVED=true (local dev opt-in).
  * - Binds strictly to 127.0.0.1.
- * - Preserves frozen Sprint 3R.3 SyntheticContext and privileged runtime untouched.
- *
- * Start:
- *   pnpm ops:dev
+ * - Handles OIDC PKCE S256 login, Backchannel Logout JWT revocation, and
+ *   Keycloak end-session logout.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { PrismaClient } from '@prisma/client';
 import {
   buildAuthorizationUrl,
+  buildEndSessionUrl,
   createPkceFlow,
   exchangeCodeAndVerify,
+  verifyBackchannelLogoutToken,
   type OidcConfig,
 } from './oidc.ts';
 import {
   createOperatorSession,
+  revokeAllSessionsForSubject,
   revokeSessionByToken,
   SESSION_COOKIE_NAME,
   verifyOperatorSession,
@@ -90,7 +91,7 @@ function parseCookies(req: IncomingMessage): Record<string, string> {
   return result;
 }
 
-async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
+async function readTextBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
@@ -101,7 +102,11 @@ async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
     }
     chunks.push(buf);
   }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
+  const raw = (await readTextBody(req)).trim();
   if (!raw) return {} as T;
   try {
     return JSON.parse(raw) as T;
@@ -151,6 +156,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/v1/auth/oidc/start') {
       const nextPath = sanitizeNext(url.searchParams.get('next'));
       const loginHint = url.searchParams.get('login_hint') ?? undefined;
+      const forcePrompt = url.searchParams.get('prompt') === 'login';
       const pkce = createPkceFlow(nextPath);
       pendingFlows.set(pkce.state, {
         nonce: pkce.nonce,
@@ -158,7 +164,10 @@ const server = createServer(async (req, res) => {
         nextPath: pkce.nextPath,
         expiresAt: Date.now() + 5 * 60 * 1000,
       });
-      redirect(res, buildAuthorizationUrl(OIDC_CONFIG, pkce, loginHint));
+      redirect(
+        res,
+        buildAuthorizationUrl(OIDC_CONFIG, pkce, loginHint, forcePrompt),
+      );
       return;
     }
 
@@ -194,8 +203,42 @@ const server = createServer(async (req, res) => {
           `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`,
         );
         redirect(res, `${CONSOLE_ORIGIN}${flow.nextPath}`);
-      } catch {
+      } catch (err) {
+        console.error(
+          'OIDC callback rejected:',
+          err instanceof Error ? err.message : err,
+        );
         redirect(res, `${CONSOLE_ORIGIN}/login?reason=denied`);
+      }
+      return;
+    }
+
+    // OIDC Backchannel Logout (invoked by Keycloak on logout / password reset / admin session kill)
+    if (
+      req.method === 'POST' &&
+      pathname === '/api/v1/auth/backchannel-logout'
+    ) {
+      const raw = await readTextBody(req);
+      const params = new URLSearchParams(raw);
+      const logoutToken = params.get('logout_token') ?? '';
+      if (!logoutToken) {
+        sendJson(res, 400, { code: 'INVALID_INPUT', message: 'Missing logout_token.' });
+        return;
+      }
+      try {
+        const claims = await verifyBackchannelLogoutToken(
+          OIDC_CONFIG,
+          logoutToken,
+        );
+        await revokeAllSessionsForSubject(
+          prisma,
+          claims.iss,
+          claims.sub,
+          'IDP_BACKCHANNEL_LOGOUT',
+        );
+        sendJson(res, 200, { revoked: true });
+      } catch {
+        sendJson(res, 400, { code: 'INVALID_LOGOUT_TOKEN', message: 'Invalid logout_token.' });
       }
       return;
     }
@@ -240,7 +283,11 @@ const server = createServer(async (req, res) => {
         'Set-Cookie',
         `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
       );
-      sendJson(res, 200, { signedOut: true });
+      const idpLogoutUrl = buildEndSessionUrl(
+        OIDC_CONFIG,
+        `${CONSOLE_ORIGIN}/login?reason=logged_out`,
+      );
+      sendJson(res, 200, { signedOut: true, idpLogoutUrl });
       return;
     }
 

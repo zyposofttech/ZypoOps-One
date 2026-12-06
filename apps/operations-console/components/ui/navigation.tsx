@@ -8,8 +8,17 @@ export function Brand({ href = '/' }: { href?: string }) {
   return (
     <Link href={href} className="brand" aria-label="ZypoOps One overview">
       <svg viewBox="0 0 40 40" aria-hidden="true">
-        <rect width="40" height="40" rx="10" fill="#15323a" />
-        <path d="M10 10h22l-6 7H4zm8 11h16L23 32H7z" fill="#65e5c9" />
+        <rect width="40" height="40" rx="12" fill="#181c24" />
+        <path
+          d="M9 11h21l-17 18h18"
+          fill="none"
+          stroke="#f7c568"
+          strokeWidth="3.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="30" cy="11" r="2.8" fill="#7ac9b9" />
+        <circle cx="11" cy="29" r="2.8" fill="#ffffff" />
       </svg>
       <span>
         ZypoOps <b>One</b>

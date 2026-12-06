@@ -1,0 +1,682 @@
+/* ZypoOps One — Keycloak 26.0.7 Editorial Portal Theme (Exact ZypoDiagnostic One UI) */
+
+:root,
+html[data-theme='light'] {
+  color-scheme: light;
+  --background: #f5f2eb;
+  --foreground: #141414;
+  --card: #ffffff;
+  --primary: #f8cb77;
+  --primary-foreground: #21190f;
+  --secondary: #bce8de;
+  --secondary-foreground: #163e36;
+  --muted: #faf8f4;
+  --muted-foreground: #646460;
+  --border: #eae4d7;
+  --input-border: #d9d3c5;
+  --ring: #166756;
+  --elevation: 0 18px 54px -25px rgba(75, 59, 32, 0.30), 0 2px 5px rgba(75, 59, 32, 0.05);
+  --red-bg: #fff1f2;
+  --red-fg: #a42c3c;
+  --green-bg: #e4f4ee;
+  --green-fg: #14614e;
+  --amber-bg: #fdf3df;
+  --amber-fg: #7a4b03;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #1b1c1a;
+  --foreground: #f6f1e7;
+  --card: #262723;
+  --primary: #f8cb77;
+  --primary-foreground: #21190f;
+  --secondary: #29473f;
+  --secondary-foreground: #c6f4e7;
+  --muted: #30312b;
+  --muted-foreground: #c6c2b9;
+  --border: #494a42;
+  --input-border: #5a5b52;
+  --ring: #88dbc7;
+  --elevation: 0 18px 50px -20px rgba(0, 0, 0, 0.60);
+  --red-bg: rgba(255, 153, 162, 0.16);
+  --red-fg: #ff99a2;
+  --green-bg: rgba(149, 223, 196, 0.15);
+  --green-fg: #95dfc4;
+  --amber-bg: rgba(255, 211, 147, 0.15);
+  --amber-fg: #ffd393;
+}
+
+html,
+body {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 100svh !important;
+  background-color: var(--background) !important;
+  color: var(--foreground) !important;
+  font-family: Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+#editorial-bg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(circle at 18% 72%, rgba(247, 203, 121, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 82% 72%, rgba(122, 201, 185, 0.22) 0%, transparent 46%),
+    radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.78) 0%, transparent 58%);
+  overflow: hidden;
+}
+
+html[data-theme='dark'] #editorial-bg-stage {
+  background-image:
+    radial-gradient(circle at 18% 72%, rgba(247, 203, 121, 0.10) 0%, transparent 46%),
+    radial-gradient(circle at 82% 72%, rgba(46, 158, 135, 0.14) 0%, transparent 46%);
+}
+
+#editorial-bg-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes acousticPulse {
+  0%, 100% { opacity: 0.26; transform: scale(0.96); }
+  50% { opacity: 0.68; transform: scale(1.04); }
+}
+.acoustic-wave-1 { transform-origin: 288px 472px; animation: acousticPulse 6s ease-in-out infinite; }
+.acoustic-wave-2 { transform-origin: 288px 472px; animation: acousticPulse 6s ease-in-out 1.5s infinite; }
+@keyframes gentleBreathe {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+.clinician-breathe { animation: gentleBreathe 7.5s ease-in-out infinite; }
+@keyframes horizonPulseFlow {
+  0% { stroke-dashoffset: 680; opacity: 0.4; }
+  50% { opacity: 0.85; }
+  100% { stroke-dashoffset: 0; opacity: 0.4; }
+}
+.horizon-pulse-line { stroke-dasharray: 220 460; animation: horizonPulseFlow 9s linear infinite; }
+
+/* Full-page flex column: Top Header, Centered Card, Bottom Footer */
+.pf-v5-c-login {
+  background: transparent !important;
+  min-height: 100svh !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  position: relative;
+  z-index: 10;
+}
+
+.zop-top-header {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 24px 36px 8px 36px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 20;
+}
+
+.zop-brand-lockup {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.zop-brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background-color: #181c24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  box-shadow: 0 4px 12px rgba(24, 28, 36, 0.12);
+}
+
+.zop-brand-text-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.zop-brand-wordmark {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: var(--foreground);
+}
+
+.zop-brand-subtitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+
+.zop-brand-link {
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.zop-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zop-pill-btn {
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.zop-pill-assist {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border: 1px solid rgba(22, 101, 88, 0.18);
+  font-weight: 700;
+}
+
+.zop-dot-teal {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--ring);
+  display: inline-block;
+}
+
+/* Override PatternFly 5 grid cleanly -> Centered 420px White Editorial Card */
+.pf-v5-c-login__container {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 1 !important;
+  grid-template-columns: none !important;
+  grid-template-areas: none !important;
+  width: 100% !important;
+  max-width: 452px !important;
+  padding: 16px !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+}
+
+.pf-v5-c-login__header {
+  display: none !important;
+}
+
+.pf-v5-c-login__main {
+  grid-area: auto !important;
+  width: 100% !important;
+  max-width: 420px !important;
+  background: var(--card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 28px !important;
+  padding: 34px 34px 28px 34px !important;
+  box-shadow: var(--elevation) !important;
+  box-sizing: border-box !important;
+}
+
+.pf-v5-c-login__main-header {
+  display: block !important;
+  grid-template-columns: 1fr !important;
+  text-align: center !important;
+  padding: 0 0 22px !important;
+  border-bottom: 0 !important;
+}
+
+.zop-card-badge-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.zop-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 13px;
+  border-radius: 9999px;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title,
+#kc-page-title {
+  font-size: 25px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.2 !important;
+  color: var(--foreground) !important;
+  margin: 0 !important;
+}
+
+.zop-auth-subtitle {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0 !important;
+}
+
+.pf-v5-c-form__label-text {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: var(--foreground) !important;
+}
+
+.pf-v5-c-form-control {
+  background: var(--muted) !important;
+  border: 1.5px solid var(--input-border) !important;
+  border-radius: 13px !important;
+  --pf-v5-c-form-control--BorderBottomColor: transparent;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--ring) !important;
+  box-shadow: 0 0 0 3px rgba(22, 103, 86, 0.14) !important;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  display: none !important;
+}
+
+.pf-v5-c-form-control input {
+  background: transparent !important;
+  color: var(--foreground) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  padding: 10px 14px !important;
+  min-height: 44px;
+}
+
+.pf-v5-c-input-group {
+  border: 1.5px solid var(--input-border);
+  border-radius: 13px;
+  background: var(--muted);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.pf-v5-c-input-group:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px rgba(22, 103, 86, 0.14);
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  background: transparent !important;
+  color: var(--muted-foreground) !important;
+  border: 0 !important;
+  padding: 0 14px !important;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+  display: none !important;
+}
+
+.pf-v5-c-button.pf-m-primary,
+#kc-login {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 13px !important;
+  border: 1px solid rgba(24, 28, 36, 0.10) !important;
+  background: linear-gradient(180deg, #f7c568 0%, #f2b64d 100%) !important;
+  color: #21190f !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow: 0 8px 20px -6px rgba(242, 182, 77, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+  transition: filter 0.18s ease, transform 0.18s ease !important;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+#kc-login:hover {
+  filter: brightness(1.02);
+  transform: translateY(-1px);
+}
+
+.pf-v5-c-button.pf-m-primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+a {
+  color: var(--ring) !important;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.pf-v5-c-alert {
+  border-radius: 12px !important;
+  margin-bottom: 16px !important;
+  padding: 11px 13px !important;
+  font-size: 12.5px !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--red-bg) !important;
+  color: var(--red-fg) !important;
+  border: 1px solid transparent !important;
+}
+
+.pf-v5-c-alert.pf-m-success {
+  background: var(--green-bg) !important;
+  color: var(--green-fg) !important;
+}
+
+.pf-v5-c-alert.pf-m-warning,
+.pf-v5-c-alert.pf-m-info {
+  background: var(--amber-bg) !important;
+  color: var(--amber-fg) !important;
+}
+
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__footer {
+  padding: 0 !important;
+}
+
+.zop-card-foot {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.zop-emerald-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  display: inline-block;
+}
+
+.zop-bottom-footer {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 16px 36px 22px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  box-sizing: border-box;
+  position: relative;
+  z-index: 20;
+}
+
+.zop-bottom-footer a {
+  color: var(--foreground) !important;
+  font-weight: 600;
+}
+
+@media (max-width: 960px) {
+  .bg-wings,
+  .zop-footer-tagline {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .zop-top-header {
+    padding: 18px 20px 8px 20px;
+  }
+  .pf-v5-c-login__main {
+    padding: 28px 22px 24px 22px !important;
+    border-radius: 22px !important;
+  }
+  .zop-bottom-footer {
+    flex-direction: column;
+    text-align: center;
+    padding: 14px 20px 20px 20px;
+  }
+}
+
+
+/* =====================================================================
+   PatternFly 5 Input, Alert & Spacing Overrides (Exact ZypoSoft Match)
+   ===================================================================== */
+.pf-v5-c-form {
+  --pf-v5-c-form--GridGap: 14px !important;
+  gap: 14px !important;
+}
+
+.pf-v5-c-form__group {
+  margin-bottom: 0 !important;
+}
+
+.pf-v5-c-form__group-label {
+  padding-bottom: 6px !important;
+}
+
+/* Remove PatternFly grey input fill & harsh inner dividers */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent !important;
+  --pf-v5-c-form-control--BorderTopColor: transparent !important;
+  --pf-v5-c-form-control--BorderRightColor: transparent !important;
+  --pf-v5-c-form-control--BorderBottomColor: transparent !important;
+  --pf-v5-c-form-control--BorderLeftColor: transparent !important;
+  --pf-v5-c-form-control--before--BorderWidth: 0 !important;
+  --pf-v5-c-form-control--after--BorderWidth: 0 !important;
+  background: var(--muted) !important;
+  border: 1.5px solid var(--border) !important;
+  border-radius: 13px !important;
+  min-height: 44px !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-form-control input,
+.pf-v5-c-form-control input:read-only {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  min-height: 42px !important;
+  padding: 0 14px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--foreground) !important;
+}
+
+/* Unified rounded input group (Password + Eye / Attempted Username + Restart) */
+.pf-v5-c-input-group {
+  --pf-v5-c-input-group--BackgroundColor: transparent !important;
+  display: flex !important;
+  align-items: center !important;
+  background: var(--muted) !important;
+  border: 1.5px solid var(--border) !important;
+  border-radius: 13px !important;
+  min-height: 44px !important;
+  overflow: hidden !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-input-group__item {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.pf-v5-c-input-group__item.pf-m-fill {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  min-height: 42px !important;
+}
+
+/* Strip harsh black borders on eye toggle & restart-login button */
+.pf-v5-c-input-group .pf-v5-c-button,
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control,
+#reset-login {
+  --pf-v5-c-button--after--BorderWidth: 0 !important;
+  --pf-v5-c-button--m-control--after--BorderWidth: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--muted-foreground) !important;
+  padding: 0 13px !important;
+  min-height: 42px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  transition: color 0.15s ease !important;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button::before,
+.pf-v5-c-input-group .pf-v5-c-button::after,
+#reset-login::before,
+#reset-login::after {
+  display: none !important;
+  border: 0 !important;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button:hover,
+#reset-login:hover {
+  color: var(--foreground) !important;
+  text-decoration: none !important;
+}
+
+/* Subtle attempted-username chip */
+#kc-username {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  background: var(--muted) !important;
+  border: 1.5px solid var(--border) !important;
+  border-radius: 13px !important;
+  padding: 0 4px 0 14px !important;
+  min-height: 44px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: var(--foreground) !important;
+}
+
+/* Replace PatternFly bright-blue info alert with calm ZypoSoft sage/amber banner */
+.pf-v5-c-alert {
+  --pf-v5-c-alert--BorderTopWidth: 0 !important;
+  --pf-v5-c-alert--BoxShadow: none !important;
+  border-top: 0 !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+  margin: 0 0 14px 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-alert.pf-m-info {
+  background: var(--secondary) !important;
+  color: var(--secondary-foreground) !important;
+  border: 1px solid rgba(22, 101, 88, 0.16) !important;
+}
+
+.pf-v5-c-alert.pf-m-warning {
+  background: var(--amber-bg) !important;
+  color: var(--amber-fg) !important;
+  border: 1px solid rgba(122, 75, 3, 0.15) !important;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--red-bg) !important;
+  color: var(--red-fg) !important;
+  border: 1px solid rgba(164, 44, 60, 0.16) !important;
+}
+
+.pf-v5-c-alert.pf-m-success {
+  background: var(--green-bg) !important;
+  color: var(--green-fg) !important;
+  border: 1px solid rgba(20, 97, 78, 0.16) !important;
+}
+
+.pf-v5-c-alert__icon,
+.pf-v5-c-alert__title {
+  color: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Remove extra empty bottom whitespace inside the white card */
+.pf-v5-c-login__main {
+  padding: 32px 32px 24px 32px !important;
+}
+
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__footer,
+#kc-info,
+#kc-info-wrapper {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+
+#kc-form-buttons {
+  margin-top: 10px !important;
+}

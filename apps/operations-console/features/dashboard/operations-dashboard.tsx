@@ -125,8 +125,8 @@ function ConnectivityCard({
           >
             <defs>
               <linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#54dec0" stopOpacity=".32" />
-                <stop offset="100%" stopColor="#54dec0" stopOpacity=".015" />
+                <stop offset="0%" stopColor="#6d5df6" stopOpacity=".24" />
+                <stop offset="100%" stopColor="#6d5df6" stopOpacity=".01" />
               </linearGradient>
             </defs>
             {[5, 51, 97].map((y) => (
@@ -136,7 +136,7 @@ function ConnectivityCard({
                 x2="596"
                 y1={y}
                 y2={y}
-                stroke="#43616d"
+                stroke="#e5e7eb"
                 strokeWidth=".7"
                 strokeDasharray="3 4"
               />
@@ -145,12 +145,12 @@ function ConnectivityCard({
             <path
               d={line}
               fill="none"
-              stroke="#68e6c4"
+              stroke="#6d5df6"
               strokeWidth="2.4"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
-            <circle cx={end[0]} cy={end[1]} r="3.2" fill="#a0f5dd" />
+            <circle cx={end[0]} cy={end[1]} r="3.2" fill="#6d5df6" />
           </svg>
           <div className="axis-x">
             {active.labels.map((label, i) => (
@@ -378,17 +378,84 @@ export function OperationsDashboard() {
       </div>
 
       {isFreshDatabase ? (
-        <section className="panel">
-          <EmptyState
-            title="Welcome to ZypoOps One"
-            description="No customers, sites, or installations exist in this database yet. Start by onboarding your first customer organisation and initial site."
-          >
-            <Link href="/customers/new" className="button primary">
-              <Plus size={15} />
-              Onboard first customer
-            </Link>
-          </EmptyState>
-        </section>
+        <div className="dashboard-grid">
+          <section className="panel setup-stage-card">
+            <div className="panel-head">
+              <div>
+                <div className="eyebrow" style={{ marginBottom: 6 }}>
+                  Control Plane Workspace
+                </div>
+                <h2>Ready to onboard your first customer</h2>
+                <p>
+                  No customers, sites, or installations exist in this database yet. Follow the guided sequence below to activate live monitoring.
+                </p>
+              </div>
+            </div>
+
+            <div className="setup-steps">
+              <Link href="/customers/new" className="setup-step">
+                <span className="setup-num">01</span>
+                <div>
+                  <strong>Onboard customer &amp; initial site</strong>
+                  <small>Creates the legal organisation, tenant boundary, and primary site atomically.</small>
+                </div>
+                <ChevronRight size={15} />
+              </Link>
+              <Link href="/installations/new" className="setup-step">
+                <span className="setup-num">02</span>
+                <div>
+                  <strong>Register site installation</strong>
+                  <small>Bind the host SHA-256 digest and assign product entitlements.</small>
+                </div>
+                <ChevronRight size={15} />
+              </Link>
+              <Link href="/operators" className="setup-step">
+                <span className="setup-num">03</span>
+                <div>
+                  <strong>Manage operations team</strong>
+                  <small>Provision operators and review role-based workspace permissions.</small>
+                </div>
+                <ChevronRight size={15} />
+              </Link>
+            </div>
+          </section>
+
+          <section className="panel ops-brief-card">
+            <div className="ops-brief-head">
+              <span className="ops-brief-eyebrow">
+                <span className="ops-brief-dot" aria-hidden="true" />
+                Operations brief
+              </span>
+              <span className="ops-brief-tag">Fresh DB</span>
+            </div>
+            <p className="ops-brief-summary">
+              Your workspace is connected and verified. Onboard your first customer site to begin receiving live health telemetry.
+            </p>
+            <div className="ops-brief-list">
+              <div>
+                <span>01</span>
+                <p>PostgreSQL operations ledger connected</p>
+              </div>
+              <div>
+                <span>02</span>
+                <p>Keycloak operator authentication active</p>
+              </div>
+              <div>
+                <span>03</span>
+                <p>0 pending alerts across fleet</p>
+              </div>
+            </div>
+            <div className="ops-brief-actions">
+              <Link href="/customers/new" className="button primary ops-brief-cta">
+                <Plus size={15} />
+                Onboard first customer
+              </Link>
+              <Link href="/operators" className="button ghost">
+                View operators
+              </Link>
+            </div>
+          </section>
+        </div>
       ) : (
         <div className="dashboard-grid">
           <ConnectivityCard
@@ -396,18 +463,25 @@ export function OperationsDashboard() {
             series7d={data.connectivity7d}
           />
 
-          <section className="panel attention">
-            <div className="panel-head">
-              <div className="title-with-icon">
-                <span className="signal-mark" />
-                <h2>Needs attention</h2>
-              </div>
+          <section className="panel attention ops-brief-card">
+            <div className="ops-brief-head">
+              <span className="ops-brief-eyebrow">
+                <span className="ops-brief-dot" aria-hidden="true" />
+                Operations brief
+              </span>
               <span className="count-pill">{data.alerts.length}</span>
             </div>
+            <p className="ops-brief-summary">
+              {data.alerts.length > 0
+                ? `${data.alerts.length} operational signal groups need review. The rest of your fleet is on plan.`
+                : 'All monitored sites and installations are operating normally.'}
+            </p>
             <AlertList alerts={data.alerts} />
-            <Link className="panel-foot" href="/alerts">
-              Open alert centre <ArrowRight size={14} />
-            </Link>
+            <div className="ops-brief-actions">
+              <Link className="button primary ops-brief-cta" href="/alerts">
+                Open alert centre <ArrowRight size={14} />
+              </Link>
+            </div>
           </section>
 
           <section className="panel deploy-panel">
