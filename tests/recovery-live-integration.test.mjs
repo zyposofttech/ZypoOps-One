@@ -14,6 +14,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 
 const API_BASE = (process.env.OPS_API_BASE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
 const SESSION_COOKIE = process.env.ZOP_TEST_SESSION_COOKIE || '';
@@ -111,4 +112,48 @@ test('LIVE AUTHENTICATED: Profile, Fleet Overview, Deployments gate, and Product
   const ov = await ovRes.json();
   assert.equal(typeof ov.totalCustomers, 'number');
   assert.ok(Array.isArray(ov.recentActivity));
+
+  const opsRes = await fetch(`${API_BASE}/api/v1/operators`, { headers });
+  assert.equal(opsRes.status, 200);
+  const ops = await opsRes.json();
+  assert.ok(Array.isArray(ops.items) && ops.items.length >= 1);
+
+  const uniqueSuffix = randomUUID().slice(0, 8);
+  const prodKey = `live-test-${uniqueSuffix}`;
+  const createProd = await fetch(`${API_BASE}/api/v1/products`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      name: `Live Test Product ${uniqueSuffix}`,
+      productKey: prodKey,
+      productCode: `LTP-${uniqueSuffix.toUpperCase()}`,
+      category: 'Operations Managed',
+      description: 'Created by recovery-live-integration test',
+    }),
+  });
+  assert.equal(createProd.status, 201);
+  const created = await createProd.json();
+  assert.equal(created.productKey, prodKey);
+
+  const getProd = await fetch(`${API_BASE}/api/v1/products/${encodeURIComponent(created.id)}`, { headers });
+  assert.equal(getProd.status, 200);
+  const prodDetail = await getProd.json();
+  assert.equal(prodDetail.product.productKey, prodKey);
+
+  const patchProd = await fetch(`${API_BASE}/api/v1/products/${encodeURIComponent(created.id)}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({
+      name: `Live Test Product ${uniqueSuffix} Retired`,
+      lifecycleStatus: 'RETIRED',
+    }),
+  });
+  assert.equal(patchProd.status, 200);
+  const patched = await patchProd.json();
+  assert.equal(patched.product.lifecycleStatus, 'RETIRED');
+
+  const listProd = await fetch(`${API_BASE}/api/v1/products`, { headers });
+  assert.equal(listProd.status, 200);
+  const listed = await listProd.json();
+  assert.ok(listed.some((p) => p.id === created.id && p.lifecycleStatus === 'RETIRED'));
 });

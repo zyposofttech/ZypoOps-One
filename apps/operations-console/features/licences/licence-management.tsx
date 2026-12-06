@@ -331,7 +331,7 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
   );
 
   const transitionMutation = useMutation(
-    (nextStatus: 'PROPOSED' | 'APPROVED_PENDING_SIGNING' | 'REJECTED' | 'SUPERSEDED', signal) =>
+    (nextStatus: 'PROPOSED' | 'APPROVED' | 'REVOKED', signal) =>
       api.transitionLicenceStatus(licenceId, nextStatus, { signal }),
     {
       onSuccess: (updated) => {
@@ -408,7 +408,7 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
               size="sm"
               variant="primary"
               loading={transitionMutation.isPending}
-              onClick={() => void transitionMutation.mutateAsync('APPROVED_PENDING_SIGNING')}
+              onClick={() => void transitionMutation.mutateAsync('APPROVED')}
             >
               Approve proposal
             </Button>
@@ -421,7 +421,7 @@ export function LicenceDetailView({ licenceId }: { licenceId: string }) {
                 size="sm"
                 variant="danger"
                 loading={transitionMutation.isPending}
-                onClick={() => void transitionMutation.mutateAsync('REJECTED')}
+                onClick={() => void transitionMutation.mutateAsync('REVOKED')}
               >
                 Revoke proposal
               </Button>

@@ -108,9 +108,9 @@ model customer_legal_entity {
   id         String @id @db.Uuid
   tenant_id  String @db.Uuid
   legal_name    String  @db.VarChar(240)
-  contact_email String? @db.VarChar(240)
+  contact_email String? @db.VarChar(200)
   region        String? @db.VarChar(80)
-  support_tier  String? @db.VarChar(60)
+  support_tier  String? @db.VarChar(40)
   contract_ref  String? @db.VarChar(120)
   tenant     tenant @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -447,6 +447,7 @@ model site {
   site_configuration_revision site_configuration_revision[]
   site_ownership_event        site_ownership_event[]
   site_signing_key            site_signing_key[]
+  licence_proposal            licence_proposal[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_code])
@@ -481,7 +482,7 @@ model site_authoriser_key {
   key_id            String    @db.VarChar(120)
   algorithm         String    @db.VarChar(16)
   public_key_sha256 String    @db.Char(64)
-  valid_from        DateTime? @default(now()) @db.Timestamptz(6)
+  valid_from        DateTime? @default(dbgenerated("transaction_timestamp()")) @db.Timestamptz(6)
   valid_until       DateTime  @db.Timestamptz(6)
   revoked_at        DateTime? @db.Timestamptz(6)
   site              site      @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -583,6 +584,7 @@ model tenant {
   customer_legal_entity customer_legal_entity[]
   operator_role         operator_role[]
   site                  site[]
+  licence_proposal      licence_proposal[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -647,9 +649,11 @@ model operator_account {
   username          String?            @db.VarChar(120)
   invitation_status String             @default("BOUND") @db.VarChar(24)
   invitation_error  String?
-  created_at        DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime           @default(now()) @db.Timestamptz(6)
+  created_at        DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime               @default(now()) @db.Timestamptz(6)
   operator_session  operator_session[]
+  audit_acted       operator_admin_audit[] @relation("audit_actor")
+  audit_targeted    operator_admin_audit[] @relation("audit_target")
 
   @@unique([issuer, subject])
 }
@@ -670,12 +674,14 @@ model operator_session {
 }
 
 model operator_admin_audit {
-  id                 String   @id @db.Uuid
-  actor_operator_id  String?  @db.Uuid
-  target_operator_id String?  @db.Uuid
-  event_code         String   @db.VarChar(60)
-  detail             String   @db.VarChar(320)
-  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  id                 String            @id @db.Uuid
+  actor_operator_id  String?           @db.Uuid
+  target_operator_id String?           @db.Uuid
+  event_code         String            @db.VarChar(60)
+  detail             String            @db.VarChar(320)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  actor_operator     operator_account? @relation("audit_actor", fields: [actor_operator_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  target_operator    operator_account? @relation("audit_target", fields: [target_operator_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
 }
 
 model product_catalogue {
@@ -761,6 +767,8 @@ model licence_proposal {
   updated_at                DateTime          @default(now()) @db.Timestamptz(6)
   product_catalogue         product_catalogue @relation(fields: [product_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   product_edition           product_edition?  @relation(fields: [edition_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  tenant                    tenant            @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  site                      site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([tenant_id, site_id, status], map: "idx_licence_proposal_scope")
 }
@@ -784,10 +792,10 @@ model operator_admin_event {
 model oidc_auth_transaction {
   state         String   @id @db.VarChar(128)
   nonce         String   @db.VarChar(128)
-  code_verifier String   @db.VarChar(128)
+  code_verifier String   @db.VarChar(256)
   next_path     String   @default("/") @db.VarChar(512)
   created_at    DateTime @default(now()) @db.Timestamptz(6)
   expires_at    DateTime @db.Timestamptz(6)
 
-  @@index([expires_at], map: "idx_oidc_auth_tx_expires")
+  @@index([expires_at], map: "idx_oidc_auth_transaction_expires_at")
 }
